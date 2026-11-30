@@ -11,7 +11,7 @@ import sys
 import urllib.request
 
 from selenium import webdriver
-from selenium.common.exceptions import ElementClickInterceptedException, ElementNotInteractableException, StaleElementReferenceException
+from selenium.common.exceptions import ElementClickInterceptedException, ElementNotInteractableException, StaleElementReferenceException, TimeoutException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.options import ArgOptions
 from selenium.webdriver.remote.file_detector import UselessFileDetector
@@ -84,7 +84,9 @@ def desktop_workflow(args, agent):
             print("Desktop control:", text, flush=True)
             def attempt(d):
                 for element in d.find_elements(By.TAG_NAME, "button"):
-                    if (element.get_attribute("aria-label") or element.text).strip() == text and element.is_enabled() and element.is_displayed():
+                    label=(element.get_attribute("aria-label") or element.text or element.get_attribute("textContent") or "").strip()
+                    if label == text and element.is_enabled() and element.is_displayed():
+                        d.execute_script("arguments[0].scrollIntoView({block:'center'});",element)
                         element.click()
                         return True
                 return False
@@ -477,7 +479,25 @@ def desktop_workflow(args, agent):
             wait.until(lambda d:len([e for e in d.find_elements(By.CSS_SELECTOR,'.batch-row .badge') if e.text=="Captured"])==2)
             completed()
             navigate("Repositories");fill("Search repository library","synthetic-bulk-first")
-            wait.until(lambda d:any(e.text=="synthetic-bulk-first" for e in d.find_elements(By.CSS_SELECTOR,'.repository-card h3')))
+            try:
+                def refreshed_card(d):
+                    matches=d.find_elements(By.CSS_SELECTOR,'.repository-card h3[title="synthetic-bulk-first"]')
+                    if not matches:return False
+                    d.execute_script("arguments[0].scrollIntoView({block:'center'});",matches[0])
+                    return True
+                wait.until(refreshed_card)
+            except TimeoutException:
+                debug=driver.execute_async_script("""
+                    const done=arguments[0];
+                    window.__TAURI_INTERNALS__.invoke('get_items',{query:'synthetic-bulk-first',offset:0,limit:20,snapshotsOnly:true}).then(page=>done({
+                        query:document.querySelector('input[aria-label="Search repository library"]')?.value,
+                        cards:[...document.querySelectorAll('.repository-card h3')].map(e=>e.title),
+                        messages:[...document.querySelectorAll('.library-panel .activity-empty,.library-panel .notice,.library-panel .empty-state h3')].map(e=>e.textContent.slice(0,200)),
+                        snapshotNames:page.items.map(item=>item.name)
+                    })).catch(()=>done({error:'Cannot read synthetic library'}));
+                """)
+                print("SYNTHETIC_LIBRARY_DIAGNOSTICS="+json.dumps(debug),flush=True)
+                raise
             click("Restore");fill("New bare repository",work/"bulk-latest.git");click("Restore repository");completed()
             original_inventory=inventory(source);refreshed_inventory=inventory(work/"bulk-latest.git")
             assert original_inventory==refreshed_inventory,{"source":original_inventory,"restored":refreshed_inventory}
