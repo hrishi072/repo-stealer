@@ -2,6 +2,14 @@
 
 Sections are chronological milestone records, newest first; earlier pending statements describe their historical stage.
 
+## 2026-11-30 — read-only discovery in progress
+
+**Direction:** Continue alpha.9 with the next agreed slice, read-only GitHub/GitLab discovery, preserving Linux/Windows, signed commits/docs and the full-batch release hold.
+
+**Implementation:** Reuse the existing bounded cancellable HTTPS client. Fixed membership API routes, profile revision/origin/prefix binding, 50 rows/page and 100-page limit, strict continuation checks, safe canonical clone URLs/IDs, separate SSH trust and credential-free selected queue drafts. CLI `workflows apply` adds `discover`; desktop adds a collapsed browser inside Refresh archives. No storage-format change or destination writes. See [behavior, CLI and limitations](docs/DISCOVERY.md).
+
+**Validation:** New Rust/browser/TLS fixtures and native profile → discovery → reviewed saved queue coverage are integrated. Continue local checks and full native CI to acceptance before recording a tested signed source. Discovery results are transient; only explicit queue saves persist. Account-wide search/installation-token enumeration are separate extensions. Remaining readiness/platform and full-batch release gates stay open; alpha.8 remains published.
+
 ## 2026-11-30 — encrypted profiles and durable queues accepted
 
 **Direction:** Implement encrypted connection profiles and durable bulk refresh queues, retain Linux/Windows, update docs and push signed commits. Hold alpha.9 until the full batch passes.

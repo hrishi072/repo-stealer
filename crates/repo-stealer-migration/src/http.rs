@@ -27,6 +27,8 @@ impl ApiIssue {
     }
 }
 pub struct Response {
+    pub next_page: Option<String>,
+    pub links: Option<String>,
     pub value: serde_json::Value,
     pub next: bool,
     pub classic_write_scopes: bool,
@@ -247,6 +249,14 @@ impl<'a> Api<'a> {
                 .get("link")
                 .is_some_and(|v| v.to_str().is_ok_and(|s| s.contains("rel=\"next\"")));
         Ok(Response {
+            next_page: response
+                .headers()
+                .get("x-next-page")
+                .map(|h| h.to_str().unwrap_or("invalid").to_owned()),
+            links: response
+                .headers()
+                .get("link")
+                .map(|h| h.to_str().unwrap_or("invalid").to_owned()),
             value,
             next,
             classic_write_scopes,

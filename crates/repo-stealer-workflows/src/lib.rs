@@ -195,6 +195,12 @@ impl RunInput {
     deny_unknown_fields
 )]
 pub enum Request {
+    Discover {
+        profile: Reference,
+        page: u32,
+        token: Secret,
+        ca_file: Option<String>,
+    },
     SaveProfile {
         id: Option<String>,
         expected_revision: Option<u32>,
@@ -220,8 +226,12 @@ impl Request {
     pub fn running(&self) -> bool {
         matches!(self, Self::RunQueue { .. })
     }
+    pub fn cancellable(&self) -> bool {
+        self.running() || matches!(self, Self::Discover { .. })
+    }
     pub fn label(&self) -> &'static str {
         match self {
+            Self::Discover { .. } => "Discover provider repositories",
             Self::SaveProfile { .. } => "Save encrypted connection profile",
             Self::RemoveProfile { .. } => "Remove connection profile",
             Self::CreateQueue { .. } => "Save encrypted refresh queue",
@@ -399,3 +409,47 @@ pub fn classify_record(bytes: &[u8]) -> Option<RecordInfo> {
 }
 #[cfg(test)]
 mod tests;
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Discovery {
+    pub profile: Reference,
+    pub result: repo_stealer_migration::DiscoveryPage,
+}
+pub fn discover(
+    vault: &repo_stealer_vault::Vault,
+    reference: Reference,
+    page: u32,
+    mut token: Secret,
+    ca_file: Option<String>,
+    options: &repo_stealer_git::Options,
+) -> Result<Discovery> {
+    let profile = records::connection(vault, &reference)?;
+    ensure!(
+        !token.0.is_empty() && token.0.len() <= 4096 && !token.0.chars().any(char::is_control),
+        "Invalid discovery credential"
+    );
+    if let Some(ca) = &ca_file {
+        path(ca)?;
+    }
+    let access = repo_stealer_migration::Access {
+        token: SecretString::from(std::mem::take(&mut *token.0)),
+        git_username: None,
+    };
+    let result = repo_stealer_migration::discover(
+        profile.provider,
+        if profile.cloud {
+            None
+        } else {
+            Some(&profile.instance)
+        },
+        page,
+        &access,
+        ca_file.as_deref().map(Path::new),
+        options,
+    )?;
+    Ok(Discovery {
+        profile: reference,
+        result,
+    })
+}

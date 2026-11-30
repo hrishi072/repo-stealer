@@ -21,6 +21,7 @@ from test_ssh import SSHFixture, probe_public_host
 from ssh_agent_fixture import SSHAgent
 from test_git import encrypted_files, fixture, inventory, git
 from test_remote import HTTPSFixture, TOKEN, USERNAME
+from test_discovery import DiscoveryFixture
 from test_migration import ProviderFixture
 from test_new_migration import CreationFixture
 
@@ -463,6 +464,27 @@ def desktop_workflow(args, agent):
                 assert time.perf_counter()-started<2 and status()["vault"]["itemCount"]==before_ssh
                 assert not list(work.glob(".rs-git-*"))
 
+            # Real TLS discovery is read-only and imports only reviewed metadata.
+            with DiscoveryFixture(root/"discovery-host") as host:
+                host.provider="gitlab"
+                navigate("Settings")
+                fill("Connection label","Native discovery connection");select_value("Connection provider","gitlab");fill("Connection instance",host.instance)
+                click("Save encrypted profile");profile=completed()["workflow"]["reference"]
+                navigate("Transfers")
+                summary=driver.find_element(By.CSS_SELECTOR,'.discovery-browser>summary');driver.execute_script("arguments[0].scrollIntoView({block:'center'});",summary);summary.click()
+                select_value("Discovery connection",profile["id"]);fill("Discovery API token",TOKEN);fill("Discovery CA bundle",host.certificate)
+                before=status()["vault"]["itemCount"]
+                click("Read first page");result=completed()
+                assert result["discovery"]["result"]["hasMore"] and result["vault"]["itemCount"]==before
+                assert TOKEN not in json.dumps(result["discovery"])
+                wait.until(lambda d:d.find_element(By.CSS_SELECTOR,'input[aria-label="Discovery API token"]').get_attribute("value")=="")
+                box=driver.find_element(By.CSS_SELECTOR,'input[aria-label="Select repository group/sub/repo"]');driver.execute_script("arguments[0].scrollIntoView({block:'center'});",box);box.click()
+                fill("Discovered snapshot prefix","native-discovered");click("Add selected to refresh draft")
+                fill("Queue label","Native discovered queue");click("Save encrypted queue");saved=completed()["workflow"]
+                queued=saved["record"]["data"]["data"];assert len(queued["items"])==1 and queued["items"][0]["state"]=="pending" and queued["items"][0]["draft"]["profile"]==profile
+                assert TOKEN not in json.dumps(saved) and all(method=="GET" for method,_ in host.api_requests)
+                print("Native read-only discovery, API token isolation and reviewed durable draft import passed.",flush=True)
+
             # Fresh-source workflows use the same native encryption/capture
             # service and keep the original snapshots immutable.
             (source/"new-after-archive.txt").write_text("New source commit for refresh\n")
@@ -494,7 +516,12 @@ def desktop_workflow(args, agent):
             click("Save encrypted queue");saved=completed()
             queue_id=saved["workflow"]["reference"]["id"]
             navigate("Overview");navigate("Transfers")
-            click("Review queue")
+            def review_saved_queue(d):
+                for row in d.find_elements(By.CSS_SELECTOR,'section[aria-label="Saved refresh queues"] .batch-row'):
+                    if row.find_element(By.TAG_NAME,"strong").get_attribute("textContent")=="Synthetic durable bulk":
+                        button=row.find_element(By.TAG_NAME,"button");d.execute_script("arguments[0].scrollIntoView({block:'center'});",button);button.click();return True
+                return False
+            wait.until(review_saved_queue)
             wait.until(lambda d:d.find_elements(By.CSS_SELECTOR,'input[aria-label="Confirm reviewed queue sources"]'))
             driver.find_element(By.CSS_SELECTOR,'input[aria-label="Confirm reviewed queue sources"]').click()
             click("Run reviewed captures")

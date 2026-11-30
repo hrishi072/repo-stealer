@@ -169,7 +169,7 @@ impl Action {
     }
     fn cancellable(&self) -> bool {
         if let Self::Workflow { request } = self {
-            return request.running();
+            return request.cancellable();
         }
         matches!(
             self,
@@ -296,6 +296,7 @@ pub struct Status {
     pub jobs: Vec<Job>,
     pub remote_capture: bool,
     pub workflow: Option<repo_stealer_workflows::View>,
+    pub discovery: Option<repo_stealer_workflows::Discovery>,
     pub plan: Option<repo_stealer_migration::Summary>,
     pub new_migration: Option<repo_stealer_migration::NewPlan>,
     pub migration_result: Option<repo_stealer_migration::ExecutionReport>,
@@ -312,6 +313,7 @@ struct Inner {
     cancelled: Option<Arc<AtomicBool>>,
     queue_control: Option<Arc<repo_stealer_workflows::Control>>,
     workflow: Option<repo_stealer_workflows::View>,
+    discovery: Option<repo_stealer_workflows::Discovery>,
     plan: Option<repo_stealer_migration::Plan>,
     new_migration: Option<repo_stealer_migration::NewPlan>,
     migration_result: Option<repo_stealer_migration::ExecutionReport>,
@@ -339,6 +341,7 @@ impl Engine {
                 cancelled: None,
                 queue_control: None,
                 workflow: None,
+                discovery: None,
                 plan: None,
                 new_migration: None,
                 migration_result: None,
@@ -360,6 +363,7 @@ impl Engine {
             jobs: inner.jobs.clone(),
             remote_capture: true,
             workflow: inner.workflow.clone(),
+            discovery: inner.discovery.clone(),
             plan: inner.plan.as_ref().map(|p| p.summary.clone()),
             new_migration: inner.new_migration.clone(),
             migration_result: inner.migration_result.clone(),
@@ -381,6 +385,7 @@ impl Engine {
         inner.vault = None;
         inner.summary = None;
         inner.workflow = None;
+        inner.discovery = None;
         // The generic activity trail can remain visible while locked, but
         // origin URLs and inventory are decrypted snapshot metadata.
         for job in &mut inner.jobs {
@@ -590,6 +595,7 @@ impl Engine {
         };
         if matches!(action, Action::Workflow { .. }) {
             inner.workflow = None;
+            inner.discovery = None;
         }
         let id = inner.next_id;
         inner.next_id += 1;
@@ -683,6 +689,7 @@ impl Engine {
                     _ => None,
                 };
                 let result = result.and_then(|outcome| match outcome {
+                    Outcome::Discovery(page)=>{let valid=page.result.issue.is_none();inner.discovery=Some(*page);if valid {Ok(None)}else{Err("Discovery incomplete. Review the issue and retry explicitly.".into())}},
                     Outcome::Workflow(view)=>{inner.workflow=Some(*view);Ok(None)},
                     Outcome::History(record) => {inner.migration_history = Some(*record); Ok(None)},
                     Outcome::Done => Ok(None),
@@ -693,6 +700,7 @@ impl Engine {
                 });
                 if inner.vault.is_none() {
                     inner.workflow = None;
+                    inner.discovery = None;
                 }
                 if let Some(job) = inner.jobs.iter_mut().find(|job| job.id == id) {
                     job.finished_at = Some(now());
@@ -764,6 +772,7 @@ pub struct PlanPage {
     pub total: usize,
 }
 enum Outcome {
+    Discovery(Box<repo_stealer_workflows::Discovery>),
     Workflow(Box<repo_stealer_workflows::View>),
     History(Box<repo_stealer_migration::MigrationHistory>),
     NewMigration(Box<repo_stealer_migration::NewPlan>),
@@ -788,6 +797,18 @@ fn perform(
                 use repo_stealer_workflows::{create_queue, remove_profile, save_profile, Request};
                 let vault = vault.as_mut().ok_or("Unlock a vault first")?;
                 let view = match request {
+                    Request::Discover {
+                        profile,
+                        page,
+                        token,
+                        ca_file,
+                    } => {
+                        return Ok(Outcome::Discovery(Box::new(
+                            repo_stealer_workflows::discover(
+                                vault, profile, page, token, ca_file, options,
+                            )?,
+                        )));
+                    }
                     Request::SaveProfile {
                         id,
                         expected_revision,
@@ -1228,7 +1249,8 @@ fn now() -> u64 {
 mod tests {
     use super::*;
     fn finish(engine: &Engine) -> Status {
-        for _ in 0..1000 {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while std::time::Instant::now() < deadline {
             let status = engine.status().unwrap();
             if !status.busy {
                 return status;

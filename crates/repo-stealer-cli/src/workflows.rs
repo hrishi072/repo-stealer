@@ -13,7 +13,8 @@ pub const HELP: &str = "Encrypted workflow commands:
   repo-stealer workflows apply VAULT --secrets-stdin [--work-root ROOT]
 
 apply reads bounded JSON {\"vault_passphrase\":\"...\",\"request\":{\"kind\":...}}
-from stdin. Requests: save_profile, remove_profile, create_queue, run_queue.
+from stdin. Requests: save_profile, remove_profile, create_queue, run_queue, discover.
+Discover reads one profile-bound page with a fresh token, without Git activity.
 Tokens/key paths/CA paths/SSH host trust belong only in run_queue inputs.
 Profiles and queue records stay encrypted and travel in same-key backups.
 list/inspect explicitly print decrypted metadata. No restored queue auto-runs.
@@ -78,6 +79,26 @@ fn execute(args: &[OsString]) -> Result<(), Box<dyn std::error::Error + Send + S
             return Err("Supply --work-root only for run_queue".into());
         }
         let view = match input.request {
+            Request::Discover {
+                profile,
+                page,
+                token,
+                ca_file,
+            } => {
+                let options = repo_stealer_git::Options::default();
+                let cancelled = options.cancelled.clone();
+                ctrlc::set_handler(move || cancelled.store(true, Ordering::Relaxed))?;
+                let result = repo_stealer_workflows::discover(
+                    &vault, profile, page, token, ca_file, &options,
+                )?;
+                println!("{}", serde_json::to_string(&result)?);
+                if result.result.issue.is_some() {
+                    return Err(
+                        "Discovery incomplete; review the issue and retry explicitly".into(),
+                    );
+                }
+                return Ok(());
+            }
             Request::SaveProfile {
                 id,
                 expected_revision,

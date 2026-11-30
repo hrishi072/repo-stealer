@@ -9,6 +9,7 @@ export type QueueData={label:string;state:'paused'|'running'|'completed'|'failed
 export type WorkflowView={reference:WorkflowRef;record:{schema:number;id:string;revision:number;previousSha256:string|null;data:{recordType:'connection_profile';data:Connection|null}|{recordType:'refresh_queue';data:QueueData}}};
 export type Overview={profiles:WorkflowView[];queues:{reference:WorkflowRef;label:string;state:QueueData['state'];captured:number;total:number}[];totalQueues:number;unreadable:{id:string;recordType:string}[]};
 export type WorkflowRequest=
+ |{kind:'discover';profile:WorkflowRef;page:number;token:string;caFile:string|null}
  |{kind:'save_profile';id:string|null;expectedRevision:number|null;label:string;provider:'github'|'gitlab';instance:string|null}
  |{kind:'remove_profile';id:string;expectedRevision:number}
  |{kind:'create_queue';label:string;items:QueueDraft[];retryOf:WorkflowRef|null}

@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type SetStateAction} from 'react';
 import {Plus,RefreshCw,X} from 'lucide-react';
 import {startJob,cancelJob,getStatus,lockVault,type Status} from './api';
+import {DiscoveryBrowser} from './DiscoveryBrowser';
 import {SourceFields,emptySource,captureAction,type SourceInput} from './SourceFields';
 import {ConnectionPicker,getRefreshQueue,pauseQueue,useWorkflows,type QueueDraft,type QueueData,type WorkflowRef,type WorkflowView,type QueueInput} from './Workflows';
 const sourceInput=(draft:QueueDraft):SourceInput=>({...emptySource(),mode:draft.source.mode,source:draft.source.location,name:draft.name,lfs:draft.includeLfs});
@@ -44,6 +45,13 @@ export function DurableRefresh({status,onRefresh}:{status:Status;onRefresh:()=>P
   await onRefresh();
  }catch(e){setIssue(String(e));}finally{setLoading(false);}}
  return <div className="durable-refresh">
+ <DiscoveryBrowser status={status} onRefresh={onRefresh} onAdd={incoming=>{
+  if(retryOf)throw new Error('Save the current reviewed requeue before importing different sources.');
+  const names=new Set(rows.map(row=>row.name));
+  if(rows.length+incoming.length>100||incoming.some(row=>{if(names.has(row.name))return true;names.add(row.name);return false;}))throw new Error('Use unique new snapshot names and at most 100 draft rows.');
+  setRows(old=>[...old,...incoming]);
+ }}/>
+
  <section className="panel"><div className="panel-heading"><div><h2>Build an encrypted refresh queue</h2><p>Save reviewed sources and snapshot names. Credentials and SSH trust are supplied only when running.</p></div></div>
  <form className="plan-form" onSubmit={e=>{e.preventDefault();add();}}><ConnectionPicker disabled={!ready} onChoose={(connection,reference)=>{setProfile(reference);setDraft({...emptySource(),source:connection.instance});}}/>{profile&&<p className="form-hint">Bound to connection revision {profile.revision}. <button type="button" className="text-button" onClick={()=>setProfile(null)}>Clear binding</button></p>}<SourceFields value={draft} onChange={setDraft} metadataOnly disabled={!ready}/><button className="button secondary" disabled={!ready}><Plus size={16}/>Add to refresh list</button></form>
  <div className="batch-rows">{rows.map((row,index)=><div className="batch-row" key={index}><div><strong>{row.name}</strong><span className="path">{row.source.location}</span></div><button className="button secondary small-button" disabled={!ready} onClick={()=>{setDraft(sourceInput(row));setProfile(row.profile);setPreviousAttempt(row.previousAttempt);setRows(old=>old.filter((_,i)=>i!==index));}}>Edit</button><button aria-label={`Remove ${row.name}`} disabled={!ready} onClick={()=>setRows(old=>old.filter((_,i)=>i!==index))}><X size={16}/></button></div>)}</div>

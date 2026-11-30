@@ -1,5 +1,7 @@
 //! Conservative existing-destination previews and a separate one-shot workflow
 //! for explicitly confirmed new private repositories. No existing-repo adoption.
+mod discovery;
+pub use discovery::{discover, DiscoveredRepository, DiscoveryPage};
 mod history;
 pub use history::{
     classify_record, history, inspect, reconcile, HistoryItem, HistoryPage, MigrationHistory,

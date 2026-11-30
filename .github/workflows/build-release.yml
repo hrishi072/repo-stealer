@@ -100,6 +100,8 @@ jobs:
           python scripts/ci_workspace.py create
       - name: Full-history Git on verified encrypted storage
         run: python scripts/test_git.py ${{ matrix.binary }} --fixture-out fixture/git-portable.rsbackup
+      - name: Read-only provider discovery and hostile pagination
+        run: python scripts/test_discovery.py ${{ matrix.binary }}
       - name: Encrypted profiles and durable refresh queues
         run: python scripts/test_workflows.py ${{ matrix.binary }} --fixture-out fixture/workflows-portable.rsbackup
       - name: Read committed workflow schema fixture

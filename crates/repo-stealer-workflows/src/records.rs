@@ -371,3 +371,15 @@ pub fn list(vault: &Vault, offset: usize, limit: usize) -> Result<Overview> {
     }
     Ok(result)
 }
+
+pub(crate) fn connection(vault: &Vault, reference: &Reference) -> Result<Profile> {
+    let view = read(vault, PROFILES, &reference.id)?;
+    ensure!(
+        view.reference == *reference,
+        "Connection profile changed; select and review it again"
+    );
+    match view.record.data {
+        Data::ConnectionProfile(Some(profile)) => Ok(profile),
+        _ => anyhow::bail!("Connection profile removed"),
+    }
+}

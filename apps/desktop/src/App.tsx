@@ -60,7 +60,7 @@ export default function App() {
     return () => { active = false; clearTimeout(timer); };
   }, [status.vault?.path, status.vault?.itemCount, status.busy, query, offset, recordFilter, current?.id, current?.state, libraryReload]);
   const open = (value: Modal, name = '') => { setSelected(name); setModal(value); };
-  const lock = async () => { statusRequest.current++;try { await lockVault();statusRequest.current++;setModal(null);setStatus(old=>({...old,vault:null,workflow:null,plan:null,newMigration:null,migrationResult:null,migrationHistory:null})); setItems([]); setTotal(0); setQuery(''); setOffset(0); setSelected(''); setMigrationSource(''); await refresh(); } catch (error) { setToast(errorText(error)); } };
+  const lock = async () => { statusRequest.current++;try { await lockVault();statusRequest.current++;setModal(null);setStatus(old=>({...old,vault:null,workflow:null,discovery:null,plan:null,newMigration:null,migrationResult:null,migrationHistory:null})); setItems([]); setTotal(0); setQuery(''); setOffset(0); setSelected(''); setMigrationSource(''); await refresh(); } catch (error) { setToast(errorText(error)); } };
   const submit = async (action: Action) => { await startJob(action,status.vault?.path); setModal(null); await refresh(); };
   const cancel = async () => { try { await cancelJob(); await refresh(); } catch (error) { setToast(errorText(error)); } };
 
