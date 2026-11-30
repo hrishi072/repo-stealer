@@ -22,6 +22,8 @@ Keep each loop reviewable: define one behavior, implement, run relevant tests, i
 
 **Slice 1:** The [record-aware library/picker](RECORD-LIBRARY.md) is implemented with optional encrypted type metadata, explicit legacy/recovery inspection and backend filtering before pagination; [full native run 44509317354](https://github.com/hrishi072/repo-stealer/actions/runs/44509317354) passed Linux/Windows CLI, desktop, package and reciprocal recovery checks. Next implement encrypted profiles, then discovery, queue/results and combined platform tests. Further performance benchmarking remains deferred at the user's request.
 
+**2026-11-30 desktop increment:** The [redesign and explicit refresh workflows](UX-AND-REFRESH.md) passed [Full Linux/Windows acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46412699695) on signed `aac71fa`: quiet home/grouped task navigation, three themes, immutable newer-source captures, read-only cross-provider comparisons, refresh-before-migration, sequential session refresh lists and individual bulk migration reviews. Session lists are not the planned durable queue. Profiles, discovery, durable recovery/results and remaining release gates stay open; no alpha.9 release.
+
 Existing destination protections, ephemeral credentials, strict TLS/SSH trust, one vault writer, encrypted staging and same-key recovery remain mandatory. Bulk destination writes, automatic resume/rollback and synchronization writes are separate milestones.
 
 ## Compatibility and release matrix
