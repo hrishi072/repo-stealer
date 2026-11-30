@@ -2,6 +2,14 @@
 
 Sections are chronological milestone records, newest first; earlier pending statements describe their historical stage.
 
+## 2026-11-30 — desktop redesign and explicit refresh workflows
+
+**Direction:** Quiet homepage and professional task hierarchy; light/dark/AMOLED; newer-source archive captures, source refresh before migration, visible cross-provider differences and bulk options. User chose read-only differences plus archive refresh, preserving existing destinations.
+
+**Implementation:** Home/Archive/Transfers/Activity with Settings below; archive backups and transfer compare/migrate/history as local tabs. Shared semantic theme tokens cover all screens. New source form and single-writer orchestration reuse existing local/HTTPS/SSH capture and guarded destination planning; immutable snapshots are preserved. Sequential session refresh lists stop on failure/cancel and clear credentials. Bulk migration lists require separate reviewed plans/confirmation and track results by operation ID. Optional expected-vault IPC is checked atomically by the engine. No profiles, durable queue, existing-destination writes or critical format change. See [scope, navigation and limits](docs/UX-AND-REFRESH.md).
+
+**Validation:** Browser and focused engine coverage added; native scripts updated for Linux/Windows themes, refreshed commit capture/restore, fresh-source compare/migration preparation and existing encryption/privacy/SSH/provider regressions. Native acceptance pending. Source/docs must land as signed commits; no alpha.9 release until the full batch is ready.
+
 ## 2026-11-19 — alpha.9 record-library slice accepted
 
 **Scope:** First batch slice only: backend record types, Git-only source picking, type-aware card/table actions and filtered counts/pagination. Development version is alpha.9 across Cargo/npm/Tauri/locks; no alpha.9 tag or release. Profiles, discovery, queue and remaining hardening/release gates stay pending.

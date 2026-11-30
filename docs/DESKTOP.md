@@ -120,3 +120,7 @@ Select **SSH agent** in the application and independently verify the server fing
 ## Alpha.9 development: record-aware browsing
 
 The development library offers All records/Git snapshots filters and type-aware card/table actions. Plans, receipts, unknown imports and unreadable records are not offered as Git sources. Existing/recovered vaults may initially show unknown entries: choose **Repositories → Inspect record types** to rebuild the optional encrypted cache. Inspection is cancellable, authenticates complete objects and may take time for large archives; browsing afterward uses metadata without rereading all payloads. Backup formats are unchanged and omit this disposable cache, so inspect again after recovery. Full Git verification remains authoritative before restore/migration. [Behavior, CLI and compatibility](RECORD-LIBRARY.md). This is one unreleased batch slice; alpha.8 remains the installer release.
+
+## Alpha.9 development navigation
+
+The [redesigned workspace](UX-AND-REFRESH.md) groups snapshots/backups under Archive and refresh/compare/migrate/history under Transfers. Home shows the next action and recent activity. Header/Settings support Light, Dark and AMOLED for the current session. Existing encryption and migration confirmation checks remain mandatory. Source refresh and bulk lists are explicit session workflows; pending durable queue work is documented separately. Native acceptance remains pending; alpha.8 remains the installer release.

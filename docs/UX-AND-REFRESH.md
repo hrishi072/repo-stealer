@@ -1,0 +1,47 @@
+# Desktop redesign and source refresh (alpha.9 development)
+
+The home screen is a starting point, not an inventory dashboard. It shows the next setup/capture action, a compact vault/storage status and three recent operations. Full paths, archive contents, hashes and destination controls live in their task screens. The design replaces stacked marketing panels, repeated shortcuts and metrics with one consistent navigation hierarchy.
+
+| Location | Purpose |
+| --- | --- |
+| Home | Open/create a vault, finish storage setup, start a capture, see recent activity |
+| Archive → Snapshots & records | Search, filter, restore or migrate typed encrypted records |
+| Archive → Backups | Create, verify and recover same-key encrypted backups |
+| Transfers → Refresh & bulk | Capture newer source versions or prepare a list of migrations |
+| Transfers → Compare | Compare archived/current source branches and tags with a destination |
+| Transfers → Migrate | Refresh optionally, prepare, review and execute a new-private migration |
+| Transfers → History | Inspect durable encrypted receipts and destination observations |
+| Activity | Current operation, cancellation and recent session results |
+| Settings | Appearance, storage requirements and capture boundaries |
+
+Light, dark and AMOLED use the same semantic color tokens for chrome, forms, pickers, notices and dialogs. AMOLED uses a pure black canvas and sidebar. Theme controls are available in the header and Settings. The initial theme follows the OS preference; an explicit choice lasts for the current app session. No repository details or credentials are saved in browser preferences. Interface text uses a system sans-serif stack; bundled JetBrains Mono remains for paths and object IDs. Layout supports the existing Linux/Windows desktop baseline and narrow/short windows, visible keyboard focus and reduced motion.
+
+## Refresh encrypted archives
+
+In **Transfers → Refresh & bulk → Refresh archives**, enter a local, HTTPS or SSH source and a unique **new snapshot name**, then add it to the reviewed list. Supply credentials for each source separately. SSH retains explicit host-fingerprint verification and the native/session-agent or private-key choice. Include all-history LFS for local/HTTPS when needed; SSH LFS remains unsupported.
+
+Run one capture or a batch of up to 100 entries. Existing streaming capture, encrypted working storage and immutable vault publication remain authoritative. Each entry captures complete reachable history into a new encrypted record; prior snapshots remain recoverable. This is an explicit full capture of newer source state, not incremental Git pack reuse, scheduled monitoring, byte-level resume or an existing-destination push. Source coordinates are reentered rather than inferred from a filename or silently trusted from a restored profile.
+
+The batch runs one job at a time and stops at the first failure or **Stop batch**. Cancellation targets only its own active job. Completed snapshots remain committed. Unfinished entries need removal/review and fresh credentials; they are never replayed automatically. Tokens are cleared when the batch ends. Lists stay in renderer memory while navigating, clear on vault lock/change or app restart, and are not included in backups. This session workflow does not complete alpha.9's proposed durable encrypted queue or connection profiles.
+
+## Compare GitHub and GitLab
+
+**Transfers → Compare** accepts an archived snapshot or **Capture current source before comparing**. For example, capture a GitHub HTTPS source, select GitLab as the destination provider, and enter its canonical repository path. Cloud and self-hosted destination adapters keep their existing origin, prefix, TLS, identity and policy checks. Source and destination credentials are separate; source tokens never become destination tokens.
+
+The fresh-source option completes an encrypted capture before preparing the destination comparison. Source failure/cancellation prevents the next job. The ref table shows source/destination object IDs and create/update/delete/conflict candidates, with filtering and pagination. Counts and differing IDs describe portable branches/tags; they do not prove ancestry, full provider metadata equality or renewed LFS payload verification. An inaccessible destination remains unavailable, never implicitly empty. Neither host is modified; the only durable local effect is the explicit new source snapshot.
+
+## Refresh while migrating and bulk migration
+
+**Refresh from source before preparing migration** creates a new snapshot and binds the new plan to that capture's name/hash. It does not silently change an already reviewed plan or catch changes made after the capture. Review the plan and enter the exact destination confirmation before execution. For changes made later, prepare a fresh capture/plan explicitly.
+
+**Bulk migration** maintains up to 100 source/destination rows for this session. Choose a Git snapshot, provider, optional self-hosted instance and a new personal-namespace repository path for each. **Review** opens the existing guarded composer with that row's destination fixed. Each row requires its own plan, token, expiry and exact confirmation. Submission is tracked by operation ID; only a matching verified backend result marks a row verified. Failed/uncertain/submitted attempts are never retried automatically; inspect Activity and encrypted History. The list is not an unattended multi-destination executor.
+
+Existing destinations are still refused. No existing-repository updates, force sync, bidirectional writes, automatic adoption/deletion, organization/group creation or credential persistence is added. These boundaries follow the selected first-version scope: preview differences and refresh archives. Encrypted migration plans/receipts and captured snapshots continue to travel in same-key backups, even though the temporary UI lists do not.
+
+Multi-step dispatch supplies the expected vault path. The Rust engine checks it under the same mutex that reserves the next job, closing the gap between a UI status read and dispatch after a vault change. Existing callers without a binding retain their current API contract. Lock clears source selections and transient batch state; no new database or critical vault/backup format is introduced.
+
+## Verification and preview
+
+Browser regressions cover navigation, all three themes, short/narrow windows, token separation, sequential refresh success/failure/stop, source-before-plan ordering, failed-refresh suppression, per-row migration review/results and lock privacy. Native fixtures exercise themes, refreshed source commits, bulk captures and full-history restore, fresh-source GitLab comparison and fresh-source migration preparation on both webviews. Native acceptance of this increment is pending CI.
+
+Browser-only home previews (no local operations): [light](screenshots/desktop-home-alpha9-light.png), [dark](screenshots/desktop-home-alpha9-dark.png), [AMOLED](screenshots/desktop-home-alpha9-amoled.png).

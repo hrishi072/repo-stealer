@@ -451,10 +451,27 @@ impl Engine {
         Ok(())
     }
     pub fn start(self: &Arc<Self>, action: Action) -> Result<u64, String> {
+        self.start_bound(action, None)
+    }
+    /// Check the selected vault while holding the same lock that reserves the
+    /// job. Multi-step renderer workflows cannot dispatch into a changed vault.
+    pub fn start_in_vault(self: &Arc<Self>, action: Action, expected: &str) -> Result<u64, String> {
+        self.start_bound(action, Some(expected))
+    }
+    fn start_bound(
+        self: &Arc<Self>,
+        action: Action,
+        expected: Option<&str>,
+    ) -> Result<u64, String> {
         let mut inner = self
             .inner
             .lock()
             .map_err(|_| "application state unavailable")?;
+        if expected
+            .is_some_and(|path| inner.summary.as_ref().map(|v| v.path.as_str()) != Some(path))
+        {
+            return Err("Vault changed. Review the workflow again.".into());
+        }
         if inner.busy {
             return Err("Another operation is already running.".into());
         }
@@ -1054,6 +1071,15 @@ mod tests {
         let status = finish(&engine);
         assert_eq!(status.jobs[0].state, "completed");
         assert!(status.vault.is_some());
+        let before = status.jobs.len();
+        assert!(engine
+            .start_in_vault(Action::InspectRecordTypes, "another-vault")
+            .is_err());
+        assert_eq!(engine.status().unwrap().jobs.len(), before);
+        engine
+            .start_in_vault(Action::InspectRecordTypes, &path)
+            .unwrap();
+        assert_eq!(finish(&engine).jobs[0].state, "completed");
         assert!(engine
             .start(Action::UnlockVault {
                 path: path.clone(),

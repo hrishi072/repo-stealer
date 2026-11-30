@@ -19,7 +19,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 
 from test_ssh import SSHFixture, probe_public_host
 from ssh_agent_fixture import SSHAgent
-from test_git import encrypted_files, fixture, inventory
+from test_git import encrypted_files, fixture, inventory, git
 from test_remote import HTTPSFixture, TOKEN, USERNAME
 from test_migration import ProviderFixture
 from test_new_migration import CreationFixture
@@ -116,6 +116,15 @@ def desktop_workflow(args, agent):
         def status():
             return driver.execute_async_script("const done=arguments[0]; window.__TAURI_INTERNALS__.invoke('get_status').then(done).catch(e=>done({error:String(e)}));")
 
+        def navigate(destination):
+            if destination in ("Migration plans","New migrations","Migration history"):
+                click("Transfers")
+                click({"Migration plans":"Compare","New migrations":"Migrate","Migration history":"History"}[destination])
+            elif destination == "Backups":
+                click("Archive"); click("Backups")
+            else:
+                click({"Repositories":"Archive","Overview":"Home"}.get(destination,destination))
+
         last_job = 0
 
         def completed(expected="completed"):
@@ -130,6 +139,11 @@ def desktop_workflow(args, agent):
         assert "Browser preview" not in driver.find_element(By.TAG_NAME, "body").text
         expected_version=json.loads((pathlib.Path(__file__).resolve().parents[1] / "apps/desktop/package.json").read_text())["version"]
         assert status()["version"]==expected_version, "Native/installed app version differs from the requested build"
+        for label,theme in (("Light theme","light"),("Dark theme","dark"),("AMOLED theme","amoled")):
+            click(label)
+            assert driver.execute_script("return document.documentElement.dataset.theme")==theme
+        assert driver.execute_script("return getComputedStyle(document.body).backgroundColor")=="rgb(0, 0, 0)"
+        click("Dark theme")
         if args.smoke:
             assert status()["vault"] is None
             print("Installed native desktop launched with real IPC and a locked vault.")
@@ -143,7 +157,7 @@ def desktop_workflow(args, agent):
             from test_lfs import local_history
             lfs_objects=local_history(source)
             password = "synthetic desktop passphrase"
-            click("Create your vault")
+            click("Create new vault")
             fill("Vault location", vault); fill("Vault passphrase", password); fill("Confirm passphrase", password)
             click("Create vault"); completed()
             click("Lock vault"); wait.until(lambda _: status()["vault"] is None)
@@ -164,7 +178,7 @@ def desktop_workflow(args, agent):
             submit_modal()
             completed()
             assert status()["vault"]["itemCount"] == 1
-            click("Repositories")
+            navigate("Repositories")
             wait.until(lambda d:len(d.find_elements(By.CSS_SELECTOR,'.repository-card'))==1)
             click("Migrate")
             wait.until(lambda d:d.find_element(By.CSS_SELECTOR,'input[aria-label="New migration source"]').get_attribute("value")=="synthetic-desktop-history")
@@ -172,7 +186,7 @@ def desktop_workflow(args, agent):
             wait.until(lambda d:d.find_elements(By.CSS_SELECTOR,'.snapshot-option'))
             driver.find_element(By.CSS_SELECTOR,'.snapshot-option').click()
             assert driver.find_element(By.CSS_SELECTOR,'input[aria-label="New migration source"]').get_attribute("value")=="synthetic-desktop-history"
-            click("Repositories")
+            navigate("Repositories")
             click("Restore")
             destination = work / "restored.git"
             fill("New bare repository", destination); click("Restore repository"); completed()
@@ -191,7 +205,7 @@ def desktop_workflow(args, agent):
                 assert TOKEN not in json.dumps(result)
                 click("Activity")
                 wait.until(lambda d: any(remote.url in element.text for element in d.find_elements(By.CSS_SELECTOR, ".capture-result")))
-                click("Repositories"); click("Capture repository"); click("HTTPS remote")
+                navigate("Repositories"); click("Capture repository"); click("HTTPS remote")
                 fill("Snapshot name", "cancelled-remote"); fill("HTTPS clone URL", remote.url.replace("/project.git", "/slow.git"))
                 fill("Custom CA file (optional)", remote.certificate)
                 submit_modal()
@@ -206,7 +220,7 @@ def desktop_workflow(args, agent):
                     elif stage=="body":remote.lfs_body_delay=4.0
                     elif stage=="batch-headers":remote.lfs_batch_delay=4.0
                     else:remote.lfs_batch_body_delay=4.0
-                    click("Repositories");click("Capture repository");click("HTTPS remote")
+                    navigate("Repositories");click("Capture repository");click("HTTPS remote")
                     fill("Snapshot name","cancelled-lfs-"+stage);fill("HTTPS clone URL",remote.url)
                     click("Username & token");fill("Repository username",USERNAME);fill("Repository access token",TOKEN)
                     fill("Custom CA file (optional)",remote.certificate)
@@ -220,14 +234,14 @@ def desktop_workflow(args, agent):
                     cancellation_samples.append({"stage":stage,"injectedDelaySeconds":4,"cancelToCompletionSeconds":round(elapsed,6),"peakRequests":remote.lfs_peak,"published":False})
             print("LFS_CANCELLATION_JSON="+json.dumps({"schema":1,"platform":sys.platform,"samples":cancellation_samples},separators=(",",":")),flush=True)
             with ProviderFixture(root / "provider-server") as provider_server:
-                click("Migration plans")
+                navigate("Migration plans")
                 for provider_name in ("github", "gitlab"):
                     provider_server.provider=provider_name
                     provider_server.prefix="/platform" if provider_name=="gitlab" else ""
                     provider_server.repo_reads=0
                     from selenium.webdriver.support.ui import Select
                     Select(driver.find_element(By.CSS_SELECTOR, 'select[aria-label="Destination provider"]')).select_by_value(provider_name)
-                    box=driver.find_element(By.CSS_SELECTOR, '.plan-form input[type="checkbox"]')
+                    box=driver.find_element(By.CSS_SELECTOR, 'input[aria-label="Self-hosted instance"]')
                     if not box.is_selected(): box.click()
                     fill("Plan source snapshot", "synthetic-desktop-history")
                     fill("Destination repository", provider_server.project)
@@ -262,7 +276,7 @@ def desktop_workflow(args, agent):
             if args.screenshot:
                 args.screenshot.parent.mkdir(parents=True, exist_ok=True)
                 driver.save_screenshot(str(args.screenshot))
-            click("Backups"); click("Create backup")
+            navigate("Backups"); click("Create backup")
             backup = root / "portable.rsbackup"
             fill("Backup destination", backup)
             submit_modal()
@@ -277,11 +291,11 @@ def desktop_workflow(args, agent):
             click("Restore vault"); completed()
             assert status()["vault"]["itemCount"] == 2
             click("Lock vault"); wait.until(lambda _: status()["vault"] is None)
-            click("Overview");click("Unlock vault");fill("Vault location",root / "restored-vault");fill("Vault passphrase",password)
+            navigate("Overview");click("Unlock vault");fill("Vault location",root / "restored-vault");fill("Vault passphrase",password)
             submit_modal();completed()
             # Recovery deliberately omits the optional encrypted type cache.
-            click("Repositories");click("Inspect record types");completed()
-            click("New migrations")
+            navigate("Repositories");click("Inspect record types");completed()
+            navigate("New migrations")
             from selenium.webdriver.support.ui import Select
             for provider_name in ("github","gitlab"):
                 with CreationFixture(root/("creation-"+provider_name),provider_name) as target:
@@ -306,7 +320,7 @@ def desktop_workflow(args, agent):
                     assert len(target.pushes)==2
                     assert target.lfs_store==lfs_objects
                     api_start=len(target.api_calls)
-                    click("Migration history")
+                    navigate("Migration history")
                     click("Inspect migration "+review["newMigration"]["id"])
                     saved=completed()
                     assert saved["migrationHistory"]["state"]=="verified"
@@ -317,12 +331,12 @@ def desktop_workflow(args, agent):
                     assert observed["migrationHistory"]["reconciliations"][0]["state"]=="matches_recorded_refs",observed["migrationHistory"]
                     assert all(method=="GET" for method,_,_ in target.api_calls[api_start:])
                     assert len(target.pushes)==2 and TOKEN not in json.dumps(observed)
-                    click("New migrations")
+                    navigate("New migrations")
             for stage in ("upload","verify"):
                 with CreationFixture(root/("lfs-cancel-"+stage),"github") as target:
                     if stage=="upload":target.lfs_upload_delay=4.0
                     else:target.lfs_verify_delay=4.0
-                    click("New migrations")
+                    navigate("New migrations")
                     Select(driver.find_element(By.CSS_SELECTOR,'select[aria-label="New migration provider"]')).select_by_value("github")
                     fill("New migration source","synthetic-desktop-history");fill("New migration instance",target.instance)
                     fill("New migration repository",target.project);fill("New migration token",TOKEN)
@@ -342,7 +356,7 @@ def desktop_workflow(args, agent):
                     target.wait_lfs_idle()
                     encrypted_files(work)
                     print("LFS_MUTATION_CANCELLATION_JSON="+json.dumps({"stage":stage,"cancelToCompletionSeconds":round(elapsed,6),"gitPushes":0,"state":"cancelled_needs_attention"}),flush=True)
-            click("Overview")
+            navigate("Overview")
             def wait_ssh_fingerprint(expected):
                 # Only the disposable local SSH fixture is in this form. Fail
                 # with its public discovery result rather than a bare timeout.
@@ -368,7 +382,7 @@ def desktop_workflow(args, agent):
                 submit_modal();ssh_result=completed()
                 assert ssh_result["jobs"][0]["result"]["url"]==ssh.url
                 assert str(ssh.private_key) not in json.dumps(ssh_result)
-                click("Repositories");fill("Search repository library","synthetic-ssh-history")
+                navigate("Repositories");fill("Search repository library","synthetic-ssh-history")
                 wait.until(lambda d:len(d.find_elements(By.CSS_SELECTOR,".repository-card"))==1)
                 click("Restore");fill("New bare repository",work/"ssh-restored.git");submit_modal();completed()
                 assert inventory(ssh.repository)==inventory(work/"ssh-restored.git")
@@ -394,7 +408,7 @@ def desktop_workflow(args, agent):
                     submit_agent_capture("synthetic-agent-history");agent_result=completed()
                     assert agent_result["jobs"][0]["result"]["url"]==ssh.url
                     assert str(ssh.private_key) not in json.dumps(agent_result)
-                    click("Repositories");fill("Search repository library","synthetic-agent-history")
+                    navigate("Repositories");fill("Search repository library","synthetic-agent-history")
                     wait.until(lambda d:len(d.find_elements(By.CSS_SELECTOR,".repository-card"))==1)
                     click("Restore");fill("New bare repository",work/"agent-ui-restored.git");submit_modal();completed()
                     assert inventory(ssh.repository)==inventory(work/"agent-ui-restored.git")
@@ -434,22 +448,66 @@ def desktop_workflow(args, agent):
                 assert time.perf_counter()-started<2 and status()["vault"]["itemCount"]==before_ssh
                 assert not list(work.glob(".rs-git-*"))
 
+            # Fresh-source workflows use the same native encryption/capture
+            # service and keep the original snapshots immutable.
+            (source/"new-after-archive.txt").write_text("New source commit for refresh\n")
+            git(source,"add",".");git(source,"commit","-m","newer source changes")
+            navigate("Transfers")
+            from selenium.webdriver.support.ui import Select
+            for name in ("synthetic-bulk-first","synthetic-bulk-second"):
+                Select(driver.find_element(By.CSS_SELECTOR,'select[aria-label="Source connection"]')).select_by_value("local")
+                fill("Source folder",source);fill("New snapshot name",name)
+                click("Add to refresh list")
+            click("Run reviewed captures")
+            wait.until(lambda d:len([e for e in d.find_elements(By.CSS_SELECTOR,'.batch-row .badge') if e.text=="Captured"])==2)
+            completed()
+            navigate("Repositories");fill("Search repository library","synthetic-bulk-first")
+            wait.until(lambda d:len(d.find_elements(By.CSS_SELECTOR,'.repository-card'))==1)
+            click("Restore");fill("New bare repository",work/"bulk-latest.git");click("Restore repository");completed()
+            assert inventory(source)==inventory(work/"bulk-latest.git")
+            with ProviderFixture(root/"fresh-compare-provider") as target:
+                target.provider="gitlab";target.prefix="/platform"
+                navigate("Migration plans")
+                driver.find_element(By.CSS_SELECTOR,'input[aria-label="Capture current source before comparing"]').click()
+                Select(driver.find_element(By.CSS_SELECTOR,'select[aria-label="Source connection"]')).select_by_value("local")
+                fill("Source folder",source);fill("New snapshot name","synthetic-fresh-comparison")
+                Select(driver.find_element(By.CSS_SELECTOR,'select[aria-label="Destination provider"]')).select_by_value("gitlab")
+                driver.find_element(By.CSS_SELECTOR,'input[aria-label="Self-hosted instance"]').click()
+                fill("Destination instance",target.instance);fill("Destination repository",target.project)
+                fill("Destination access token",TOKEN);fill("Destination Git username",USERNAME);fill("Destination CA bundle",target.certificate)
+                click("Prepare read-only plan")
+                wait.until(lambda _:bool((status().get("plan") or {}).get("sourceName")=="synthetic-fresh-comparison"))
+                observed=completed();assert observed["plan"]["rows"]>0
+                assert all(method=="GET" or path.endswith("/git-upload-pack") for method,path in target.external_requests),target.external_requests
+            with CreationFixture(root/"fresh-migration-provider") as target:
+                navigate("New migrations")
+                driver.find_element(By.CSS_SELECTOR,'input[aria-label="Refresh from source before preparing migration"]').click()
+                Select(driver.find_element(By.CSS_SELECTOR,'select[aria-label="Source connection"]')).select_by_value("local")
+                fill("Source folder",source);fill("New snapshot name","synthetic-before-migration")
+                fill("New migration instance",target.instance);fill("New migration repository",target.project)
+                fill("New migration token",TOKEN);fill("New migration username",USERNAME);fill("New migration CA",target.certificate)
+                click("Prepare private migration")
+                wait.until(lambda _:bool((status().get("newMigration") or {}).get("sourceName")=="synthetic-before-migration"))
+                prepared=completed();assert prepared["newMigration"]["sourceName"]=="synthetic-before-migration"
+                assert not target.exists,"Preparation created a remote repository"
+            encrypted_files(work)
+
             click("Lock vault");wait.until(lambda _:status()["vault"] is None)
             assert status()["newMigration"] is None and status()["migrationResult"] is None and status()["migrationHistory"] is None
             # Legacy backup contains mixed authenticated payloads but no type
             # cache: misleading names must not assign Git/history actions.
             library_fixture=pathlib.Path(__file__).resolve().parents[1]/"tests/fixtures/record-library-v1.rsbackup"
-            click("Backups");click("Restore backup")
+            navigate("Backups");click("Restore backup")
             fill("Encrypted backup",library_fixture);fill("New vault location",root/"record-library-vault");fill("Original vault passphrase",password)
             click("Restore vault");completed()
             assert status()["vault"]["itemCount"]==4
-            click("Repositories")
+            navigate("Repositories")
             wait.until(lambda d:len(d.find_elements(By.CSS_SELECTOR,".repository-card"))==4)
             assert not driver.find_elements(By.CSS_SELECTOR,".repository-card-actions button")
-            click("New migrations");click("Browse saved snapshots")
+            navigate("New migrations");click("Browse saved snapshots")
             wait.until(lambda d:"0 Git snapshots" in d.find_element(By.CSS_SELECTOR,".snapshot-search-heading").text)
             assert not driver.find_elements(By.CSS_SELECTOR,".snapshot-option")
-            click("Close");click("Repositories");click("Inspect record types");completed()
+            click("Close");navigate("Repositories");click("Inspect record types");completed()
             git_name="migration-plan-"+"a"*32
             fill("Search repository library",git_name)
             wait.until(lambda d:len(d.find_elements(By.CSS_SELECTOR,".repository-card"))==1)
@@ -460,7 +518,7 @@ def desktop_workflow(args, agent):
             fill("Search repository library","");click("Table")
             wait.until(lambda d:len(d.find_elements(By.CSS_SELECTOR,".archive-panel tbody tr"))==4)
             assert sum(button.text.strip()=="Restore Git" for button in driver.find_elements(By.CSS_SELECTOR,".archive-panel button"))==1
-            click("New migrations");click("Browse saved snapshots")
+            navigate("New migrations");click("Browse saved snapshots")
             wait.until(lambda d:len(d.find_elements(By.CSS_SELECTOR,".snapshot-option"))==1)
             assert git_name in driver.find_element(By.CSS_SELECTOR,".snapshot-option").text
             click("Lock vault");wait.until(lambda _:status()["vault"] is None)

@@ -53,8 +53,15 @@ async fn get_workspace_setup() -> Result<repo_stealer_app::WorkspaceSetup, Strin
         .map_err(|_| "Cannot inspect protected-storage setup".to_owned())
 }
 #[tauri::command]
-fn start_job(engine: State<'_, Arc<Engine>>, action: Action) -> Result<u64, String> {
-    engine.inner().start(action)
+fn start_job(
+    engine: State<'_, Arc<Engine>>,
+    action: Action,
+    expected_vault: Option<String>,
+) -> Result<u64, String> {
+    match expected_vault {
+        Some(path) => engine.inner().start_in_vault(action, &path),
+        None => engine.inner().start(action),
+    }
 }
 #[tauri::command]
 fn lock_vault(engine: State<'_, Arc<Engine>>) -> Result<(), String> {

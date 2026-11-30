@@ -1,10 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {SourceFields,emptySource,captureAction} from './SourceFields';
+import {runAndWait} from './workflow';
 import {SnapshotPicker} from './SnapshotPicker';
 import { FolderOpen, GitBranch, ShieldCheck } from 'lucide-react';
 import { choosePath, listPlanRows, type Action, type PlanRow, type Status } from './api';
 
 const words = (text: string) => text.replaceAll('_', ' ');
 export function MigrationPlans({ status, onSubmit }: { status: Status; onSubmit: (action: Action) => Promise<void> }) {
+  const [fresh,setFresh]=useState(false),[source,setSource]=useState(emptySource);
+  const controller=useRef<AbortController|null>(null);
+  useEffect(()=>()=>controller.current?.abort(),[]);
+  useEffect(()=>{controller.current?.abort();setSource(emptySource());setFresh(false);},[status.vault?.path]);
   const [name, setName] = useState('');
   const [provider, setProvider] = useState<'github'|'gitlab'>('github');
   const [selfHosted, setSelfHosted] = useState(false);
@@ -35,20 +41,22 @@ export function MigrationPlans({ status, onSubmit }: { status: Status; onSubmit:
     if (!status.vault) { setToken(''); setName(''); setRepository(''); setInstance(''); setUsername(''); setCaFile(''); setError(''); }
   }, [!!status.vault]);
   async function submit(event: FormEvent) {
-    event.preventDefault(); setError(''); setSubmitting(true);
+    event.preventDefault(); if(submitting||status.busy)return;setError(''); setSubmitting(true);
     try {
-      await onSubmit({ kind: 'prepare_plan', name, provider, instance: selfHosted ? instance : null, repository, token: anonymous ? null : token, username: username || null, caFile: caFile || null });
+      let snapshot=name;
+      if(fresh){if(!status.vault)throw new Error('Unlock a vault first.');const task=new AbortController();controller.current=task;await runAndWait(captureAction(source),status.vault.path,task.signal);snapshot=source.name;setName(snapshot);if(task.signal.aborted)throw new Error('Comparison stopped.');}
+      await onSubmit({ kind: 'prepare_plan', name:snapshot, provider, instance: selfHosted ? instance : null, repository, token: anonymous ? null : token, username: username || null, caFile: caFile || null });
       setToken('');
     } catch (error) { setError(error instanceof Error ? error.message : String(error)); }
-    finally { setSubmitting(false); }
+    finally { controller.current=null;setSource(old=>({...old,token:''}));setToken('');setSubmitting(false); }
   }
   return <div className="migration-plans">
-    <div className="notice"><ShieldCheck size={20}/><div><strong>Read-only destination preflight</strong><p>No repository creation, pushes, deletions or default-branch changes. Plans stay in this session and clear when you lock the vault. Roles and policy listings cannot prove write authorization.</p></div></div>
-    <section className="panel"><div className="panel-heading"><div><h2>Prepare a migration plan</h2><p>Unlock a vault and verify encrypted working storage first. Enter an existing destination’s canonical repository path.</p></div></div>
+    <div className="notice"><ShieldCheck size={20}/><div><strong>Compare across hosts</strong><p>Compare an archived snapshot or capture a source from GitHub, GitLab or a self-hosted instance, then read the destination’s refs. Neither host is changed. Plans stay in this session and clear when you lock the vault. Roles and policy listings cannot prove write authorization.</p></div></div>
+    <section className="panel"><div className="panel-heading"><div><h2>Compare branches & tags</h2><p>Unlock a vault and verify encrypted working storage first. Enter an existing destination’s canonical repository path.</p></div></div>
       <form onSubmit={event => void submit(event)} className="plan-form">
-        <SnapshotPicker status={status} value={name} onChange={setName} label="Plan source snapshot"/>
+        <label className="checkbox-field"><input type="checkbox" aria-label="Capture current source before comparing" checked={fresh} disabled={submitting||status.busy} onChange={e=>{setFresh(e.target.checked);setSource(emptySource());}}/>Capture current source before comparing</label>{fresh?<SourceFields value={source} onChange={setSource} disabled={submitting||status.busy}/>:<SnapshotPicker status={status} value={name} onChange={setName} label="Plan source snapshot"/>}
         <label className="field"><span>Provider</span><select aria-label="Destination provider" value={provider} onChange={event => setProvider(event.target.value as 'github'|'gitlab')}><option value="github">GitHub</option><option value="gitlab">GitLab</option></select></label>
-        <label className="checkbox-field"><input type="checkbox" checked={selfHosted} onChange={event => setSelfHosted(event.target.checked)}/> Self-hosted instance</label>
+        <label className="checkbox-field"><input type="checkbox" aria-label="Self-hosted instance" checked={selfHosted} onChange={event => setSelfHosted(event.target.checked)}/> Self-hosted instance</label>
         {selfHosted && <label className="field"><span>Instance HTTPS URL</span><input aria-label="Destination instance" type="url" required value={instance} onChange={event => setInstance(event.target.value)} placeholder="https://git.example.com/platform"/><small>Web instance root, including any relative URL prefix. API paths are added automatically.</small></label>}
         <label className="field"><span>Destination repository path</span><input aria-label="Destination repository" required maxLength={1024} value={repository} onChange={event => setRepository(event.target.value)} placeholder={provider === 'github' ? 'owner/repository' : 'group/subgroup/project'} autoComplete="off"/></label>
         <label className="checkbox-field"><input type="checkbox" checked={anonymous} onChange={event => { setAnonymous(event.target.checked); setToken(''); setUsername(''); }}/> Anonymous read-only access</label>

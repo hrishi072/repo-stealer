@@ -5,8 +5,8 @@ export type SshSelection={privateKey:string|null;hostKey:SshHostKey|null;confirm
 export const emptySshSelection:SshSelection={privateKey:null,hostKey:null,confirmed:false};
 export function SshCaptureFields({url,selection,onChange}:{url:string;selection:SshSelection;onChange:Dispatch<SetStateAction<SshSelection>>}){
  const [keyFile,setKeyFile]=useState(false),[keys,setKeys]=useState<SshHostKey[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const generation=useRef(0);
- useEffect(()=>{generation.current++;setKeys([]);setError('');setBusy(false);onChange(s=>({...s,hostKey:null,confirmed:false}));return()=>{generation.current++;};},[url,onChange]);
+ const generation=useRef(0),selectionChange=useRef(onChange);selectionChange.current=onChange;
+ useEffect(()=>{generation.current++;setKeys([]);setError('');setBusy(false);selectionChange.current(s=>({...s,hostKey:null,confirmed:false}));return()=>{generation.current++;};},[url]);
  async function inspect(){const id=++generation.current;setBusy(true);setError('');onChange(s=>({...s,hostKey:null,confirmed:false}));try{const found=await inspectSshHost(url);if(id===generation.current){setKeys(found);onChange(s=>({...s,hostKey:found[0],confirmed:false}));}}catch(e){if(id===generation.current)setError(String(e));}finally{if(id===generation.current)setBusy(false);}}
  return <>
  <div className="segmented"><button type="button" className={!keyFile?'selected':''} onClick={()=>{setKeyFile(false);onChange(s=>({...s,privateKey:null}));}}>SSH agent</button><button type="button" className={keyFile?'selected':''} onClick={()=>{setKeyFile(true);onChange(s=>({...s,privateKey:''}));}}>Private key file</button></div>

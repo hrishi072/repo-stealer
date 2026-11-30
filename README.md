@@ -105,3 +105,5 @@ Windows SSH agent mode explicitly selects the native service endpoint, so inheri
 ## Alpha.9 development
 
 The first [planned batch](docs/ALPHA9-PLAN.md) slice adds a [record-aware library and snapshot picker](docs/RECORD-LIBRARY.md): typed actions, snapshot-only filtering/pagination and explicit legacy/recovery inspection using a disposable encrypted cache. Linux/Windows native acceptance passed in [full native run 44509317354](https://github.com/hrishi072/repo-stealer/actions/runs/44509317354). Remaining profiles/discovery/queue/report features and release gates must be completed before alpha.9 installers; alpha.8 remains available above.
+
+The [alpha.9 desktop redesign and refresh workflows](docs/UX-AND-REFRESH.md) add a quiet homepage, grouped task navigation, light/dark/AMOLED themes, explicit newer-source captures, read-only cross-host comparison, refresh-before-migration and per-destination bulk review. Native acceptance is pending; no alpha.9 installers are released.

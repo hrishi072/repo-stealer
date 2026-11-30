@@ -2,6 +2,10 @@
 
 Status: batch in progress. Slice 1 is implemented and passed native Linux/Windows acceptance; slices 2–5 remain pending. Development version is alpha.9; alpha.8 remains the published release and no alpha.9 tag/installer is published. Implement reviewable slices with signed commits and updated docs, then release only after the full agreed batch is ready and its release gates pass.
 
+## 2026-11-30 scope extension
+
+The user requested a complete UI/UX redesign, light/dark/AMOLED themes, newer archive captures, source refresh before migration, visible GitHub/GitLab differences and bulk workflows. They selected **preview differences + refresh archives**, retaining protection for existing destinations. The [implemented desktop increment](UX-AND-REFRESH.md) reuses existing single-writer jobs for explicit fresh captures, sequential session refresh lists and individual guarded migration reviews. Native acceptance is pending. This does not complete encrypted profiles, provider discovery or the proposed durable/recoverable queue; slices 2–5 remain open. Release only after the full agreed batch is ready.
+
 ## Outcome
 
 Find repositories on GitHub/GitLab, select several, capture them into the encrypted vault and inspect a durable result for each. Support cloud and self-hosted instances on Linux and Windows. Reuse the existing full-history/LFS verification, encrypted working storage and same-key backup paths.

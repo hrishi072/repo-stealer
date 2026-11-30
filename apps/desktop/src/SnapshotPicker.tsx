@@ -26,7 +26,7 @@ export function SnapshotPicker({status,value,onChange,label}:{status:Status;valu
   {open&&status.vault&&<div id={`${id}-results`} className="snapshot-results" aria-label="Saved snapshot suggestions">
    <div className="snapshot-search-heading"><Search size={13}/><span>{loading?'Searching your archive…':`${total} Git snapshots`}</span><button type="button" onClick={()=>setOpen(false)}>Close</button></div>
    {error&&<p role="alert">{error}</p>}
-   {!loading&&!error&&items.length===0&&<p>No matching Git snapshots. Capture a repository, inspect existing record types in Repositories, or enter a name for backend validation.</p>}
+   {!loading&&!error&&items.length===0&&<p>No matching Git snapshots. Capture a repository, inspect existing record types in Archive, or enter a name for backend validation.</p>}
    {!loading&&items.map(item=><button type="button" className="snapshot-option" key={item.name} onClick={()=>{onChange(item.name);setOpen(false);}}><FolderGit2 size={17}/><span><strong>{item.name}</strong><small>{sizeLabel(item.size)} · Git snapshot</small></span>{item.name===value&&<Check size={16}/>}</button>)}
    {total>10&&<div className="snapshot-pages"><button type="button" disabled={offset===0||loading} onClick={()=>setOffset(Math.max(0,offset-10))}>Previous snapshots</button><span>{offset+1}–{Math.min(offset+10,total)}</span><button type="button" disabled={offset+10>=total||loading} onClick={()=>setOffset(offset+10)}>More snapshots</button></div>}
    <p className="snapshot-hint">Only identified Git snapshots are suggested. Migration receipts are available in History. The selected entry is checked before any repository operation.</p>

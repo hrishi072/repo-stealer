@@ -32,7 +32,7 @@ export const desktop = '__TAURI_INTERNALS__' in window;
 export const emptyStatus: Status = { version: '0.1.0-alpha.9', platform: 'linux', vault: null, workspace: null, busy: false, jobs: [], remoteCapture: true };
 export async function getStatus(): Promise<Status> { return desktop ? invoke<Status>('get_status') : emptyStatus; }
 function requireDesktop() { if (!desktop) throw new Error('Open the desktop app to access local vaults and encrypted working storage.'); }
-export async function startJob(action: Action): Promise<number> { requireDesktop(); return invoke<number>('start_job', { action }); }
+export async function startJob(action: Action, expectedVault?:string): Promise<number> { requireDesktop(); return invoke<number>('start_job', { action, expectedVault }); }
 export async function lockVault() { requireDesktop(); return invoke('lock_vault'); }
 export async function cancelJob() { requireDesktop(); return invoke('cancel_job'); }
 export async function listItems(query: string, offset: number, limit = 20, snapshotsOnly = false): Promise<{ items: Item[]; total: number }> { requireDesktop(); return invoke('get_items', { query, offset, limit, snapshotsOnly }); }

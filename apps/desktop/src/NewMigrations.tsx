@@ -1,24 +1,36 @@
-import {useEffect,useState,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {type Action,type Status} from './api';
+import {SourceFields,emptySource,captureAction} from './SourceFields';
+import {runAndWait} from './workflow';
 import {SnapshotPicker} from './SnapshotPicker';
-export function NewMigrations({status,onSubmit,initialSource=''}:{status:Status;onSubmit:(action:Action)=>Promise<void>;initialSource?:string}) {
- const [name,setName]=useState(initialSource),[provider,setProvider]=useState<'github'|'gitlab'>('github'),[instance,setInstance]=useState(''),[repository,setRepository]=useState(''),[token,setToken]=useState(''),[username,setUsername]=useState(''),[ca,setCa]=useState(''),[confirmation,setConfirmation]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(false);
+export function NewMigrations({status,onSubmit,initialSource='',initialDestination,onOutcome}:{status:Status;onSubmit:(action:Action)=>Promise<void>;initialSource?:string;initialDestination?:{repository:string;provider:'github'|'gitlab';instance:string};onOutcome?:(state:string,id:string)=>void}) {
+ const [name,setName]=useState(initialSource),[provider,setProvider]=useState<'github'|'gitlab'>(initialDestination?.provider??'github'),[instance,setInstance]=useState(initialDestination?.instance??''),[repository,setRepository]=useState(initialDestination?.repository??''),[token,setToken]=useState(''),[username,setUsername]=useState(''),[ca,setCa]=useState(''),[confirmation,setConfirmation]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(false);
+ const [refreshSource,setRefreshSource]=useState(false),[source,setSource]=useState(emptySource);
+ const controller=useRef<AbortController|null>(null),executed=useRef<string|null>(null);
+ useEffect(()=>()=>controller.current?.abort(),[]);
+ useEffect(()=>{controller.current?.abort();setSource(emptySource());setRefreshSource(false);},[status.vault?.path]);
  useEffect(()=>{if(status.vault)setName(initialSource);},[initialSource,status.vault?.path]);
  const plan=status.newMigration,result=status.migrationResult;
  const ready=!!status.vault && !!status.workspace && !status.busy && !loading;
  useEffect(()=>{setToken('');setConfirmation('');if(!status.vault){setName('');setRepository('');setInstance('');setUsername('');setCa('');setError('');}},[!!status.vault]);
  useEffect(()=>{setConfirmation('');},[plan?.id]);
- async function submit(event:FormEvent,execute=false){event.preventDefault();setLoading(true);setError('');try {
+ useEffect(()=>{if(result?.id===executed.current)onOutcome?.(result?.state==='verified'?'Verified':'Needs attention',result.id);},[result?.id,result?.state]);
+ async function submit(event:FormEvent,execute=false){event.preventDefault();if(loading||status.busy)return;setLoading(true);setError('');try {
   const auth={token,username:username||null,caFile:ca||null};
-  if(execute && plan) await onSubmit({kind:'execute_new_migration',planId:plan.id,confirmation,...auth});
-  else await onSubmit({kind:'prepare_new_migration',name,provider,instance:instance||null,repository,...auth});
- }catch(e){setError(e instanceof Error?e.message:String(e));}finally{setToken('');setLoading(false);}}
+  if(execute && plan){executed.current=plan.id;onOutcome?.('Submitted',plan.id);await onSubmit({kind:'execute_new_migration',planId:plan.id,confirmation,...auth});}
+  else {
+   let snapshot=name;
+   if(refreshSource){if(!status.vault)throw new Error('Unlock a vault first.');const task=new AbortController();controller.current=task;await runAndWait(captureAction(source),status.vault.path,task.signal);snapshot=source.name;setName(snapshot);if(task.signal.aborted)throw new Error('Refresh stopped.');}
+   await onSubmit({kind:'prepare_new_migration',name:snapshot,provider,instance:instance||null,repository,...auth});
+  }
+ }catch(e){if(execute&&executed.current)onOutcome?.('Needs attention',executed.current);setError(e instanceof Error?e.message:String(e));}finally{controller.current=null;setToken('');setSource(old=>({...old,token:''}));setLoading(false);}}
  return <div className="migration-plans migration-composer"><div className="notice"><div><strong>New private repositories only</strong><p>Existing destinations are refused. This workflow uses your personal namespace, disables destination automation, and transfers branches and tags with guarded atomic pushes. Archived LFS payloads are uploaded and independently verified before Git refs. Notes, hosting metadata and submodule repositories stay outside this transfer.</p></div></div>
- <section className="panel"><div className="panel-heading"><div><span className="mini-eyebrow">A SAFE MOVE, ONE STEP AT A TIME</span><h2>Where should your repository go?</h2><p>Choose an archived snapshot, connect a destination, then review every change.</p></div></div><form className="plan-form" onSubmit={e=>void submit(e)}>
- <SnapshotPicker status={status} value={name} onChange={setName} label="New migration source"/>
- <label className="field"><span>Provider</span><select aria-label="New migration provider" value={provider} onChange={e=>setProvider(e.target.value as 'github'|'gitlab')}><option value="github">GitHub</option><option value="gitlab">GitLab</option></select></label>
- <label className="field"><span>Self-hosted HTTPS instance (optional)</span><input aria-label="New migration instance" type="url" value={instance} onChange={e=>setInstance(e.target.value)}/><small>Leave empty for GitHub.com or GitLab.com.</small></label>
- <label className="field"><span>Your username / new repository name</span><input aria-label="New migration repository" required value={repository} onChange={e=>setRepository(e.target.value)} placeholder="your-user/new-private-project"/><small>Organizations and groups are excluded from this first write workflow.</small></label>
+ <section className="panel"><div className="panel-heading"><div><span className="mini-eyebrow">A SAFE MOVE, ONE STEP AT A TIME</span><h2>Where should your repository go?</h2><p>Choose an archived snapshot, connect a destination, then review every change.</p></div></div><form className="plan-form" onSubmit={e=>void submit(e)}><p className="form-hint">Refresh creates a new snapshot first; the resulting migration plan is bound to that captured version. Review it before executing. Source changes after capture need another refresh.</p>
+ <div className="source-refresh"><label className="checkbox-field"><input type="checkbox" aria-label="Refresh from source before preparing migration" checked={refreshSource} disabled={loading||status.busy} onChange={e=>{setRefreshSource(e.target.checked);setSource(emptySource());}}/>Refresh from source before preparing migration</label>{refreshSource&&<SourceFields value={source} onChange={setSource} disabled={loading||status.busy}/>}</div>
+ {!refreshSource&&<SnapshotPicker status={status} value={name} onChange={setName} label="New migration source"/>}
+ <label className="field"><span>Provider</span><select aria-label="New migration provider" disabled={!!initialDestination} value={provider} onChange={e=>setProvider(e.target.value as 'github'|'gitlab')}><option value="github">GitHub</option><option value="gitlab">GitLab</option></select></label>
+ <label className="field"><span>Self-hosted HTTPS instance (optional)</span><input aria-label="New migration instance" readOnly={!!initialDestination} type="url" value={instance} onChange={e=>setInstance(e.target.value)}/><small>Leave empty for GitHub.com or GitLab.com.</small></label>
+ <label className="field"><span>Your username / new repository name</span><input aria-label="New migration repository" readOnly={!!initialDestination} required value={repository} onChange={e=>setRepository(e.target.value)} placeholder="your-user/new-private-project"/><small>Organizations and groups are excluded from this first write workflow.</small></label>
  <label className="field"><span>Access token</span><input aria-label="New migration token" type="password" required maxLength={4096} autoComplete="off" value={token} onChange={e=>setToken(e.target.value)}/><small>GitHub: classic PAT with repo and workflow. GitLab: personal token with api and write_repository. Reenter it to execute; credentials are never saved.</small></label>
  <label className="field"><span>Git username (optional)</span><input aria-label="New migration username" value={username} onChange={e=>setUsername(e.target.value)}/></label>
  <label className="field"><span>Private CA PEM bundle (optional)</span><input aria-label="New migration CA" value={ca} onChange={e=>setCa(e.target.value)}/></label>

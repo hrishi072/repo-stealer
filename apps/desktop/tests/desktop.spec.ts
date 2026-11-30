@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Status, Item } from '../src/api';
 
-async function mockDesktop(page: Page, unlocked = false, workspace = false, plan = false, migration = false, platform = 'linux', records?: Item[]) {
-  await page.addInitScript(({ unlocked, workspace, plan, migration, platform, records }) => {
+async function mockDesktop(page: Page, unlocked = false, workspace = false, plan = false, migration = false, platform = 'linux', records?: Item[], failureAt = 0, holdCapture = false) {
+  await page.addInitScript(({ unlocked, workspace, plan, migration, platform, records, failureAt, holdCapture }) => {
     const state:Status = { version: '0.1.0-alpha.5', platform, vault: unlocked ? { path: '/synthetic/vault', itemCount: 1, totalBytes: 4096 } : null, workspace: workspace ? { path: '/synthetic/luks/work', encryption: 'LinuxLuks' } : null, busy: false, jobs: [] as unknown[], remoteCapture: true, plan: plan ? {schema:1,observedAt:10,provider:'gitlab',deployment:'self_hosted',instance:'https://git.example/platform/',requestedRepository:'group/sub/repo',sourceName:'history',sourceSha256:'a'.repeat(64),sourceVerification:'authenticated_manifest',actor:{id:1,login:'fixture'},repository:null,policies:[{endpoint:'protected_branches',complete:false,count:0,issue:{code:'access_denied',status:403,retryAfterSeconds:null}}],blockers:[],warnings:['policy_coverage_incomplete_never_assume_unprotected'],apiIssues:[],destinationFingerprint:'b'.repeat(64),destinationHead:null,sourceExcludedRefs:2,destinationExcludedRefs:1,rows:41,counts:{create_candidate:41},executionSupported:false,writeAuthorization:'unproven'} : null };
     state.newMigration=migration ? {id:'1'.repeat(32),expiresAt:Math.floor(Date.now()/1000)+900,provider:'github',instance:'https://github.com/',deployment:'cloud',repository:'fixture/new-private',actor:{id:10,login:'fixture'},sourceName:'history',sourceSha256:'a'.repeat(64),defaultBranch:'main',refCount:5,refs:{'refs/heads/main':'b'.repeat(40)},excludedRefs:2,visibility:'private',automation:'disabled',scopeProof:'classic_repo_workflow'} : null;
+    let nextJob=0,captures=0;
     const calls: { command: string; args: unknown }[] = [];
     Object.assign(window, { __desktopTestCalls: calls, __TAURI_INTERNALS__: { invoke: async (command: string, args: unknown) => {
       calls.push({ command, args });
@@ -24,24 +25,40 @@ async function mockDesktop(page: Page, unlocked = false, workspace = false, plan
       if (command === 'get_plan_rows') { const {offset,limit}=args as {offset:number;limit:number}; return {total:41,rows:Array.from({length:Math.min(limit,41-offset)},(_,n)=>({name:`refs/heads/branch-${offset+n}`,sourceOid:'c'.repeat(40),destinationOid:null,change:'create_candidate'}))}; }
       if (command === 'lock_vault') { state.vault = null; state.plan = null; state.newMigration=null;state.migrationResult=null;state.migrationHistory=null; return; }
       if (command === 'start_job') {
-        const {action}=args as {action:{kind:string;planId:string}};
+        const {action}=args as {action:{kind:string;planId:string;name:string;repository:string;provider:string;instance:string}};
         if(action.kind==='inspect_migration')state.migrationHistory={
           plan:{id:action.planId,expiresAt:901,provider:'github',instance:'https://github.com/',deployment:'cloud',repository:'fixture/recovered-private',actor:{id:10,login:'fixture'},sourceName:'recovered-source',sourceSha256:'a'.repeat(64),defaultBranch:'main',refCount:1,refs:{'refs/heads/main':'b'.repeat(40)},excludedRefs:0,visibility:'private',automation:'disabled',scopeProof:'classic_repo_workflow'},
           state:'interrupted_needs_attention',lastPhase:'transferred',repositoryId:91,receipts:[{phase:'intent',time:2,repositoryId:null,failureCode:null},{phase:'transferred',time:2,repositoryId:null,failureCode:null}],reconciliations:[]};
         if(action.kind==='reconcile_migration' && state.migrationHistory)state.migrationHistory.reconciliations=[{schema:1,operation:action.planId,observedAt:10,state:'discrepancies',issues:['default_branch_differs'],differences:[{name:'refs/heads/main',expectedOid:'b'.repeat(40),observedOid:null}]}];
-        return 1;
+        if(action.kind==='prepare_new_migration')state.newMigration={id:'2'.repeat(32),expiresAt:Math.floor(Date.now()/1000)+900,provider:action.provider,instance:action.instance||'https://github.com/',deployment:'cloud',repository:action.repository,actor:{id:10,login:'fixture'},sourceName:action.name,sourceSha256:'a'.repeat(64),defaultBranch:'main',refCount:1,refs:{'refs/heads/main':'b'.repeat(40)},excludedRefs:0,visibility:'private',automation:'disabled',scopeProof:'classic_repo_workflow'};
+        if(action.kind==='execute_new_migration'){state.newMigration=null;state.migrationResult={id:action.planId,repository:'fixture/new-first',repositoryId:91,state:'verified',lastPhase:'verified',receiptPrefix:'synthetic-receipt'};}
+        const id=++nextJob;
+        if(action.kind.startsWith('capture_'))captures++;
+        const failed=failureAt>0&&captures===failureAt&&action.kind.startsWith('capture_');
+        const held=holdCapture&&action.kind.startsWith('capture_');
+        state.busy=held;state.jobs=[{id,label:action.kind,state:held?'running':failed?'failed':'completed',phase:'Synthetic fixture',startedAt:Date.now(),finishedAt:held?null:Date.now(),error:failed?'Synthetic capture failure':null,cancellable:true}];
+        return id;
       }
+      if(command==='cancel_job'){state.busy=false;if(state.jobs[0])state.jobs[0].state='cancelled';return;}
       if (command === 'choose_path') return '/synthetic/chosen';
       throw new Error('Unexpected test command: ' + command);
     } } });
-  }, { unlocked, workspace, plan, migration, platform, records });
+  }, { unlocked, workspace, plan, migration, platform, records, failureAt, holdCapture });
+}
+
+async function navigate(page:Page,destination:string) {
+ const transfer:Record<string,string>={'Migration plans':'Compare','New migrations':'Migrate','Migration history':'History'};
+ if(transfer[destination]){await page.getByRole('button',{name:'Transfers',exact:true}).click();await page.getByRole('navigation',{name:'Transfer tools'}).getByRole('button',{name:transfer[destination],exact:true}).click();}
+ else if(destination==='Backups'){await page.getByRole('button',{name:'Archive',exact:true}).click();await page.getByRole('button',{name:'Backups',exact:true}).click();}
+ else await page.getByRole('button',{name:destination==='Repositories'?'Archive':destination,exact:true}).click();
 }
 
 test('browser preview is honest and capture stays gated', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Browser preview', { exact: true })).toBeVisible();
+  await navigate(page,'Repositories');
   await expect(page.getByRole('button', { name: 'Capture repository', exact: true }).first()).toBeDisabled();
-  await page.getByRole('button', { name: 'Create new', exact: false }).click();
+  await navigate(page,'Home');await page.getByRole('button', { name: 'Create new', exact: false }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByLabel('Vault location', { exact: true }).fill('/synthetic/new-vault');
   await page.getByLabel('Vault passphrase', { exact: true }).fill('synthetic testing passphrase');
@@ -70,6 +87,7 @@ test('status polling does not steal keyboard focus while unlocking', async ({ pa
 test('untrusted names render as text and locking clears the archive', async ({ page }) => {
   await mockDesktop(page, true, true);
   await page.goto('/');
+  await navigate(page,'Repositories');await page.getByRole('button',{name:'Table',exact:true}).click();
   await expect(page.getByRole('cell', { name: '<img src=x', exact: false })).toBeVisible();
   expect(await page.locator('img').count()).toBe(0);
   expect(await page.evaluate(() => (window as unknown as { untrustedRan?: boolean }).untrustedRan)).toBeUndefined();
@@ -92,7 +110,7 @@ test('capture uses verified readiness and sends a typed local job', async ({ pag
 test('navigation and dialogs stay usable at the minimum desktop width', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 760 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Backups', exact: true }).click();
+  await navigate(page,'Backups');
   await expect(page.getByRole('heading', { name: 'Backups', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Verify backup', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -128,7 +146,7 @@ test('private HTTPS capture submits transient credentials and a custom CA', asyn
 test('migration planning sends transient scoped credentials without any apply action', async ({ page }) => {
   await mockDesktop(page, true, true);
   await page.goto('/');
-  await page.getByRole('button', {name:'Migration plans',exact:true}).click();
+  await navigate(page,'Migration plans');
   await page.getByLabel('Plan source snapshot').fill('history');
   await page.getByLabel('Destination provider').selectOption('gitlab');
   await page.getByLabel('Self-hosted instance').check();
@@ -148,7 +166,7 @@ test('migration planning sends transient scoped credentials without any apply ac
 test('plan refs paginate, unknown policies stay visible, and locking clears metadata', async ({ page }) => {
   await mockDesktop(page,true,true,true);
   await page.goto('/');
-  await page.getByRole('button',{name:'Migration plans',exact:true}).click();
+  await navigate(page,'Migration plans');
   await expect(page.getByRole('cell',{name:'refs/heads/branch-0',exact:true})).toBeVisible();
   await expect(page.getByText('Coverage incomplete / unknown',{exact:false})).toBeVisible();
   await expect(page.getByText('Write authorization unproven',{exact:true})).toBeVisible();
@@ -163,7 +181,7 @@ test('plan refs paginate, unknown policies stay visible, and locking clears meta
 
 test('new private migration preparation clears credentials and uses typed IPC',async({page})=>{
  await mockDesktop(page,true,true);await page.goto('/');
- await page.getByRole('button',{name:'New migrations',exact:true}).click();
+ await navigate(page,'New migrations');
  await page.getByLabel('New migration source',{exact:true}).evaluate((node,value)=>{
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(node,value);
   node.dispatchEvent(new Event('input',{bubbles:true}));node.dispatchEvent(new Event('change',{bubbles:true}));
@@ -179,14 +197,14 @@ test('new private migration preparation clears credentials and uses typed IPC',a
 
 test('execution requires exact reviewed target and locking removes its review',async({page})=>{
  await mockDesktop(page,true,true,false,true);await page.goto('/');
- await page.getByRole('button',{name:'New migrations',exact:true}).click();
+ await navigate(page,'New migrations');
  await expect(page.getByRole('region',{name:'New private migration review'})).toContainText('https://github.com/');
  const execute=page.getByRole('button',{name:'Create private repository and migrate',exact:true});
  await expect(execute).toBeDisabled();
  await page.getByLabel('Execute migration token',{exact:true}).fill('synthetic-new-token');
  await page.getByLabel('Confirm new repository',{exact:true}).fill('fixture/existing');await expect(execute).toBeDisabled();
  await page.getByLabel('Confirm new repository',{exact:true}).fill('fixture/new-private');await execute.click();
- await expect(page.getByLabel('Execute migration token',{exact:true})).toHaveValue('');
+ await expect(page.getByLabel('Execute migration token',{exact:true})).toHaveCount(0);
  const calls=await page.evaluate(()=>(window as unknown as {__desktopTestCalls:{command:string;args:{action?:unknown}}[]}).__desktopTestCalls);
  expect(calls.find(c=>c.command==='start_job')?.args.action).toEqual({kind:'execute_new_migration',planId:'1'.repeat(32),confirmation:'fixture/new-private',token:'synthetic-new-token',username:null,caFile:null});
  await page.getByRole('button',{name:'Lock vault',exact:true}).click();
@@ -225,7 +243,7 @@ test('private capture keeps submit visible in a short window', async ({ page }) 
 test('recovered migration receipts paginate, reconcile read-only and clear on lock', async ({page})=>{
   await mockDesktop(page,true,true);
   await page.goto('/');
-  await page.getByRole('button',{name:'Migration history',exact:true}).click();
+  await navigate(page,'Migration history');
   const list=page.getByRole('region',{name:'Saved migrations'});
   await expect(list.getByRole('button',{name:'Inspect migration',exact:false})).toHaveCount(20);
   await page.getByRole('button',{name:'Next migrations',exact:true}).click();
@@ -255,7 +273,7 @@ test('recovered migration receipts paginate, reconcile read-only and clear on lo
 test('repository cards open restore and preselect a migration source',async({page})=>{
  await mockDesktop(page,true,true);
  await page.goto('/');
- await page.getByRole('button',{name:'Repositories',exact:true}).click();
+ await navigate(page,'Repositories');
  const library=page.getByRole('region',{name:'Repository library'});
  await expect(library.getByRole('article')).toHaveCount(1);
  await library.getByRole('button',{name:'Restore',exact:true}).click();
@@ -269,7 +287,7 @@ test('repository cards open restore and preselect a migration source',async({pag
 test('snapshot browser selects an archived name and clears suggestions on lock',async({page})=>{
  await mockDesktop(page,true,true);
  await page.goto('/');
- await page.getByRole('button',{name:'New migrations',exact:true}).click();
+ await navigate(page,'New migrations');
  await page.getByRole('button',{name:'Browse saved snapshots',exact:true}).click();
  const suggestions=page.getByLabel('Saved snapshot suggestions',{exact:true});
  await expect(suggestions).toContainText('1 Git snapshots');
@@ -285,10 +303,10 @@ test('snapshot browser selects an archived name and clears suggestions on lock',
 
 test('first-run home offers vault setup without enabling capture',async({page})=>{
  await page.goto('/');
- await page.getByRole('button',{name:'Create your vault',exact:true}).click();
+ await page.getByRole('button',{name:'Create new vault',exact:true}).click();
  await expect(page.getByRole('dialog',{name:'Create an encrypted vault'})).toBeVisible();
  await page.keyboard.press('Escape');
- await expect(page.getByRole('button',{name:'Capture repository',exact:true}).first()).toBeDisabled();
+ await navigate(page,'Repositories');await expect(page.getByRole('button',{name:'Capture repository',exact:true}).first()).toBeDisabled();
 });
 
 test('capture suggests a repository name and preserves a custom label',async({page})=>{
@@ -347,12 +365,13 @@ test('Windows offers one-click EFS setup without a container password',async({pa
  expect(calls.find(c=>c.command==='start_job')?.args.action).toEqual({kind:'create_default_workspace'});
 });
 
-test('JetBrains Mono is bundled and the storage wizard fits a short window',async({page})=>{
+test('Monospace is bundled and the storage wizard fits a short window',async({page})=>{
  await mockDesktop(page,true);
  await page.setViewportSize({width:900,height:700});
  await page.goto('/');
+ await page.evaluate(()=>document.fonts.load('14px "JetBrains Mono"'));
  await expect.poll(()=>page.evaluate(()=>document.fonts.check('14px "JetBrains Mono"'))).toBe(true);
- expect(await page.evaluate(()=>getComputedStyle(document.body).fontFamily)).toContain('JetBrains Mono');
+ expect(await page.evaluate(()=>getComputedStyle(document.body).fontFamily)).toContain('sans-serif');
  await page.getByRole('button',{name:'Set up workspace',exact:true}).click();
  const submit=page.getByRole('button',{name:'Create and use protected storage',exact:true});
  await expect(submit).toBeVisible();
@@ -403,7 +422,7 @@ test('record types control cards and table actions despite misleading names',asy
   {name:'damaged',size:500,sha256:'d'.repeat(64),kind:'unreadable',migrationId:null},
  ];
  await mockDesktop(page,true,true,false,false,'linux',records);
- await page.goto('/');await page.getByRole('button',{name:'Repositories',exact:true}).click();
+ await page.goto('/');await navigate(page,'Repositories');
  const library=page.getByRole('region',{name:'Repository library'});
  const git=library.getByRole('article').filter({has:page.getByRole('heading',{name:records[0].name,exact:true})});
  await expect(git.getByRole('button',{name:'Restore',exact:true})).toBeVisible();
@@ -428,7 +447,7 @@ test('snapshot filtering occurs before paging in library tables and pickers',asy
   {name:'snapshot-'+n,size:300,sha256:'b'.repeat(64),kind:'git_snapshot' as const,migrationId:null},
  ]).flat();
  await mockDesktop(page,true,true,false,false,'linux',records);
- await page.goto('/');await page.getByRole('button',{name:'Repositories',exact:true}).click();
+ await page.goto('/');await navigate(page,'Repositories');
  const library=page.getByRole('region',{name:'Repository library'});
  await library.getByLabel('Archive record type').selectOption('snapshots');
  await library.getByRole('button',{name:'Table',exact:true}).click();
@@ -436,7 +455,7 @@ test('snapshot filtering occurs before paging in library tables and pickers',asy
  await library.getByRole('button',{name:'Next',exact:true}).click();
  await expect(library.getByRole('button',{name:'Restore Git',exact:true})).toHaveCount(5);
  await expect(library).not.toContainText('raw-');
- await page.getByRole('button',{name:'New migrations',exact:true}).click();
+ await navigate(page,'New migrations');
  await page.getByRole('button',{name:'Browse saved snapshots',exact:true}).click();
  const suggestions=page.getByLabel('Saved snapshot suggestions',{exact:true});
  await expect(suggestions).toContainText('25 Git snapshots');
@@ -444,4 +463,108 @@ test('snapshot filtering occurs before paging in library tables and pickers',asy
  await suggestions.getByRole('button',{name:'More snapshots',exact:true}).click();
  await expect(suggestions.locator('.snapshot-option').first()).toContainText('snapshot-10');
  await expect(suggestions).not.toContainText('raw-');
+});
+
+
+async function addRefresh(page:Page,name:string,source='https://github.com/fixture/source.git') {
+ await page.getByLabel('Source clone URL',{exact:true}).fill(source);
+ await page.getByLabel('New snapshot name',{exact:false}).fill(name);
+ await page.getByRole('button',{name:'Add to refresh list',exact:true}).click();
+}
+async function actions(page:Page){return page.evaluate(()=>(window as unknown as {__desktopTestCalls:{command:string;args:{action?:Record<string,unknown>}}[]}).__desktopTestCalls.filter(c=>c.command==='start_job').map(c=>c.args.action!));}
+
+test('quiet home and three complete themes work at desktop and narrow widths',async({page})=>{
+ await mockDesktop(page,true,true);await page.goto('/');
+ await expect(page.getByRole('navigation',{name:'Main navigation'}).getByRole('button')).toHaveCount(4);
+ await expect(page.getByRole('region',{name:'Repository library'})).toHaveCount(0);
+ await expect(page.locator('.home-launchpad,.metrics,.privacy-card')).toHaveCount(0);
+ for(const [label,theme,canvas] of [['Light','light','rgb(246, 247, 249)'],['Dark','dark','rgb(20, 23, 25)'],['AMOLED','amoled','rgb(0, 0, 0)']]){
+  await page.getByRole('button',{name:`${label} theme`,exact:true}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+  expect(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor)).toBe(canvas);
+  await navigate(page,'Repositories');
+  await expect(page.getByRole('region',{name:'Repository library'})).toBeVisible();
+  await page.setViewportSize({width:900,height:700});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await navigate(page,'Home');
+ }
+ expect(await page.evaluate(()=>localStorage.length+sessionStorage.length)).toBe(0);
+});
+
+test('bulk refresh captures sequentially, keeps names and clears credentials',async({page})=>{
+ await mockDesktop(page,true,true);await page.goto('/');await navigate(page,'Transfers');
+ await page.getByText('Source credentials & private CA',{exact:true}).click();
+ await page.getByLabel('Source Git username',{exact:true}).fill('fixture');await page.getByLabel('Source access token',{exact:true}).fill('synthetic-source-secret');
+ await addRefresh(page,'new-first');await addRefresh(page,'new-second','https://gitlab.com/fixture/source.git');
+ await page.getByRole('button',{name:'Run reviewed captures'}).click();
+ await expect(page.getByRole('region',{name:'Refresh list'}).getByText('Captured',{exact:true})).toHaveCount(2);
+ const sent=await actions(page);expect(sent.map(action=>action.name)).toEqual(['new-first','new-second']);
+ expect(sent[0].token).toBe('synthetic-source-secret');expect(sent[1].token).toBeNull();
+ expect(await page.content()).not.toContain('synthetic-source-secret');
+ await page.getByRole('button',{name:'Lock vault',exact:true}).click();
+ await expect(page.getByText('new-first',{exact:true})).toHaveCount(0);
+});
+
+test('bulk refresh stops on error and never silently runs later entries',async({page})=>{
+ await mockDesktop(page,true,true,false,false,'linux',undefined,1);await page.goto('/');await navigate(page,'Transfers');
+ await addRefresh(page,'will-fail');await addRefresh(page,'must-not-run');await page.getByRole('button',{name:'Run reviewed captures'}).click();
+ await expect(page.getByRole('region',{name:'Refresh list'}).getByText('Needs review',{exact:true})).toBeVisible();
+ expect((await actions(page)).map(action=>action.name)).toEqual(['will-fail']);
+ await expect(page.getByRole('button',{name:'Run reviewed captures'})).toBeDisabled();
+});
+
+test('stopping a bulk refresh cancels the active job without starting the next',async({page})=>{
+ await mockDesktop(page,true,true,false,false,'linux',undefined,0,true);await page.goto('/');await navigate(page,'Transfers');
+ await addRefresh(page,'held');await addRefresh(page,'later');await page.getByRole('button',{name:'Run reviewed captures'}).click();
+ await expect(page.getByText('Capturing',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Stop batch',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Run reviewed captures'})).toBeDisabled();
+ expect((await actions(page)).map(action=>action.name)).toEqual(['held']);
+ await expect.poll(()=>page.evaluate(()=>(window as unknown as {__desktopTestCalls:{command:string}[]}).__desktopTestCalls.some(c=>c.command==='cancel_job'))).toBe(true);
+});
+
+test('compare captures one host then prepares read-only differences against the other',async({page})=>{
+ await mockDesktop(page,true,true);await page.goto('/');await navigate(page,'Migration plans');
+ await page.getByLabel('Capture current source before comparing',{exact:true}).check();
+ await page.getByLabel('Source clone URL',{exact:true}).fill('https://github.com/fixture/source.git');
+ await page.getByLabel('New snapshot name',{exact:false}).fill('comparison-now');
+ await page.getByLabel('Destination provider').selectOption('gitlab');
+ await page.getByLabel('Destination repository',{exact:true}).fill('fixture/destination');await page.getByLabel('Anonymous read-only access').check();
+ await page.getByRole('button',{name:'Prepare read-only plan'}).click();
+ const sent=await actions(page);expect(sent.map(action=>action.kind)).toEqual(['capture_remote','prepare_plan']);expect(sent[1].name).toBe('comparison-now');expect(sent[1].provider).toBe('gitlab');
+ expect(sent.some(action=>action.kind==='execute_new_migration')).toBe(false);
+});
+
+test('migration refresh binds preparation to the new snapshot without executing',async({page})=>{
+ await mockDesktop(page,true,true);await page.goto('/');await navigate(page,'New migrations');
+ await page.getByLabel('Refresh from source before preparing migration').check();
+ await page.getByLabel('Source clone URL',{exact:true}).fill('https://gitlab.com/fixture/source.git');await page.getByLabel('New snapshot name',{exact:false}).fill('before-move');
+ await page.getByLabel('New migration repository',{exact:true}).fill('fixture/new-private');await page.getByLabel('New migration token',{exact:true}).fill('synthetic-destination-token');
+ await page.getByRole('button',{name:'Prepare private migration'}).click();
+ await expect.poll(async()=> (await actions(page)).length).toBe(2);
+ const sent=await actions(page);expect(sent.map(action=>action.kind)).toEqual(['capture_remote','prepare_new_migration']);expect(sent[1].name).toBe('before-move');expect(sent[0].token).toBeNull();expect(sent[1].token).toBe('synthetic-destination-token');
+ await expect(page.getByLabel('New migration token',{exact:true})).toHaveValue('');
+});
+
+test('bulk migration hands each fixed destination to independent guarded review',async({page})=>{
+ await mockDesktop(page,true,true);await page.goto('/');await navigate(page,'Transfers');await page.getByRole('button',{name:'Bulk migration',exact:true}).click();
+ await page.getByLabel('Bulk migration snapshot').fill('history');await page.getByLabel('Bulk destination repository',{exact:true}).fill('fixture/new-first');await page.getByRole('button',{name:'Add migration',exact:true}).click();
+ await page.getByLabel('Bulk migration snapshot').fill('other-history');await page.getByLabel('Bulk destination repository',{exact:true}).fill('fixture/new-second');await page.getByRole('button',{name:'Add migration',exact:true}).click();
+ await page.getByRole('button',{name:'Review',exact:true}).first().click();
+ await expect(page.getByLabel('New migration repository',{exact:true})).toHaveValue('fixture/new-first');await expect(page.getByLabel('New migration repository',{exact:true})).toHaveAttribute('readonly','');
+ expect(await actions(page)).toHaveLength(0);
+ await page.getByLabel('New migration token',{exact:true}).fill('synthetic-token');await page.getByRole('button',{name:'Prepare private migration'}).click();
+ await page.getByLabel('Execute migration token',{exact:true}).fill('synthetic-token');await page.getByLabel('Confirm new repository',{exact:true}).fill('fixture/new-first');await page.getByRole('button',{name:'Create private repository and migrate'}).click();
+ await expect(page.locator('.batch-row').filter({hasText:'fixture/new-first'}).getByText('Verified',{exact:true})).toBeVisible();
+ await expect(page.locator('.batch-row').filter({hasText:'fixture/new-second'}).getByText('Awaiting review',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Lock vault',exact:true}).click();await expect(page.getByText('fixture/new-first',{exact:true})).toHaveCount(0);
+});
+
+
+test('failed source refresh cannot prepare a migration and remains bound to its vault',async({page})=>{
+ await mockDesktop(page,true,true,false,false,'linux',undefined,1);await page.goto('/');await navigate(page,'New migrations');
+ await page.getByLabel('Refresh from source before preparing migration').check();await page.getByLabel('Source clone URL',{exact:true}).fill('https://github.com/fixture/source.git');await page.getByLabel('New snapshot name',{exact:true}).fill('failed-refresh');
+ await page.getByLabel('New migration repository',{exact:true}).fill('fixture/new-private');await page.getByLabel('New migration token',{exact:true}).fill('synthetic-destination-token');await page.getByRole('button',{name:'Prepare private migration'}).click();
+ await expect(page.locator('.plan-form .job-error')).toContainText('Synthetic capture failure');expect((await actions(page)).map(action=>action.kind)).toEqual(['capture_remote']);
+ const expected=await page.evaluate(()=>(window as unknown as {__desktopTestCalls:{command:string;args:{expectedVault?:string}}[]}).__desktopTestCalls.find(c=>c.command==='start_job')?.args.expectedVault);expect(expected).toBe('/synthetic/vault');
+ await expect(page.getByLabel('New migration token',{exact:true})).toHaveValue('');
 });
