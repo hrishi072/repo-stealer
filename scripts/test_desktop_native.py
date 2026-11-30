@@ -478,7 +478,13 @@ def desktop_workflow(args, agent):
                 assert result["discovery"]["result"]["hasMore"] and result["vault"]["itemCount"]==before
                 assert TOKEN not in json.dumps(result["discovery"])
                 wait.until(lambda d:d.find_element(By.CSS_SELECTOR,'input[aria-label="Discovery API token"]').get_attribute("value")=="")
-                box=driver.find_element(By.CSS_SELECTOR,'input[aria-label="Select repository group/sub/repo"]');driver.execute_script("arguments[0].scrollIntoView({block:'center'});",box);box.click()
+                try:
+                    box=wait.until(lambda d:d.find_element(By.CSS_SELECTOR,'input[aria-label="Select repository group/sub/repo"]'))
+                except TimeoutException:
+                    debug=driver.execute_script("""return {connection:document.querySelector('select[aria-label="Discovery connection"]')?.value,open:document.querySelector('.discovery-browser')?.open,body:document.querySelector('.discovery-browser section')?.textContent.slice(0,1200)}""")
+                    print("SYNTHETIC_DISCOVERY_DIAGNOSTICS="+json.dumps(debug),flush=True)
+                    raise
+                driver.execute_script("arguments[0].scrollIntoView({block:'center'});",box);box.click()
                 fill("Discovered snapshot prefix","native-discovered");click("Add selected to refresh draft")
                 fill("Queue label","Native discovered queue");click("Save encrypted queue");saved=completed()["workflow"]
                 queued=saved["record"]["data"]["data"];assert len(queued["items"])==1 and queued["items"][0]["state"]=="pending" and queued["items"][0]["draft"]["profile"]==profile
@@ -519,7 +525,9 @@ def desktop_workflow(args, agent):
             def review_saved_queue(d):
                 for row in d.find_elements(By.CSS_SELECTOR,'section[aria-label="Saved refresh queues"] .batch-row'):
                     if row.find_element(By.TAG_NAME,"strong").get_attribute("textContent")=="Synthetic durable bulk":
-                        button=row.find_element(By.TAG_NAME,"button");d.execute_script("arguments[0].scrollIntoView({block:'center'});",button);button.click();return True
+                        button=row.find_element(By.TAG_NAME,"button")
+                        if not button.is_enabled():return False
+                        d.execute_script("arguments[0].scrollIntoView({block:'center'});",button);button.click();return True
                 return False
             wait.until(review_saved_queue)
             wait.until(lambda d:d.find_elements(By.CSS_SELECTOR,'input[aria-label="Confirm reviewed queue sources"]'))
