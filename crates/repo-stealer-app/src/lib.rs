@@ -581,8 +581,9 @@ impl Engine {
         ) {
             inner.migration_history = None;
         }
+        let running_queue = matches!(&action, Action::Workflow { request } if request.running());
         let queue_control = Arc::new(repo_stealer_workflows::Control::default());
-        inner.queue_control = if matches!(&action,Action::Workflow{request} if request.running()) {
+        inner.queue_control = if running_queue {
             Some(queue_control.clone())
         } else {
             None
@@ -671,7 +672,7 @@ impl Engine {
                 inner.cancelled = None;
                 inner.queue_control = None;
                 let workflow_state = match &result {
-                    Ok(Outcome::Workflow(view)) => {
+                    Ok(Outcome::Workflow(view)) if running_queue => {
                         if let repo_stealer_workflows::Data::RefreshQueue(queue) = &view.record.data
                         {
                             Some(queue.state.clone())
@@ -1305,6 +1306,40 @@ mod tests {
             .start_in_vault(Action::InspectRecordTypes, &path)
             .unwrap();
         assert_eq!(finish(&engine).jobs[0].state, "completed");
+        // Saving metadata completes its job even though execution stays paused.
+        engine
+            .start_in_vault(
+                Action::Workflow {
+                    request: repo_stealer_workflows::Request::CreateQueue {
+                        label: "Saved without starting".into(),
+                        items: vec![repo_stealer_workflows::Draft {
+                            name: "future-snapshot".into(),
+                            source: repo_stealer_workflows::Source {
+                                mode: repo_stealer_workflows::Mode::Local,
+                                location: "opaque source reference".into(),
+                            },
+                            include_lfs: false,
+                            profile: None,
+                            previous_attempt: None,
+                        }],
+                        retry_of: None,
+                    },
+                },
+                &path,
+            )
+            .unwrap();
+        let saved = finish(&engine);
+        assert_eq!(saved.jobs[0].state, "completed");
+        let repo_stealer_workflows::Data::RefreshQueue(queue) = saved.workflow.unwrap().record.data
+        else {
+            panic!("missing saved queue");
+        };
+        assert_eq!(queue.state, repo_stealer_workflows::QueueState::Paused);
+        assert!(queue
+            .items
+            .iter()
+            .all(|item| item.state == repo_stealer_workflows::ItemState::Pending));
+        assert!(saved.workspace.is_none());
         assert!(engine
             .start(Action::UnlockVault {
                 path: path.clone(),
