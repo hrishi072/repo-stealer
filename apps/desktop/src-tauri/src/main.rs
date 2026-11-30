@@ -12,6 +12,25 @@ fn get_status(engine: State<'_, Arc<Engine>>) -> Result<Status, String> {
     engine.status()
 }
 #[tauri::command]
+fn get_workflows(
+    engine: State<'_, Arc<Engine>>,
+    offset: usize,
+    limit: usize,
+) -> Result<repo_stealer_app::WorkflowOverview, String> {
+    engine.workflows(offset, limit)
+}
+#[tauri::command]
+fn get_refresh_queue(
+    engine: State<'_, Arc<Engine>>,
+    id: String,
+) -> Result<repo_stealer_app::WorkflowView, String> {
+    engine.refresh_queue(&id)
+}
+#[tauri::command]
+fn pause_queue(engine: State<'_, Arc<Engine>>, expected_job: u64) -> Result<(), String> {
+    engine.pause_queue(expected_job)
+}
+#[tauri::command]
 fn get_items(
     engine: State<'_, Arc<Engine>>,
     query: String,
@@ -68,8 +87,8 @@ fn lock_vault(engine: State<'_, Arc<Engine>>) -> Result<(), String> {
     engine.lock()
 }
 #[tauri::command]
-fn cancel_job(engine: State<'_, Arc<Engine>>) -> Result<(), String> {
-    engine.cancel()
+fn cancel_job(engine: State<'_, Arc<Engine>>, expected_job: Option<u64>) -> Result<(), String> {
+    engine.cancel_owned(expected_job)
 }
 
 #[tauri::command]
@@ -135,6 +154,9 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             get_status,
+            get_workflows,
+            get_refresh_queue,
+            pause_queue,
             get_items,
             get_plan_rows,
             get_migration_history,

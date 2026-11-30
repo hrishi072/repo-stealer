@@ -11,9 +11,7 @@ export async function runAndWait(action:Action,vaultPath:string,signal:AbortSign
  };
  await check();
  const id=await startJob(action,vaultPath);
- const cancel=()=>{void getStatus().then(status=>{
-  if(status.busy&&status.jobs[0]?.id===id)return cancelJob();
- }).catch(()=>{});};
+ const cancel=()=>{void cancelJob(id).catch(()=>{});};
  signal.addEventListener('abort',cancel,{once:true});
  if(signal.aborted)cancel();
  try {

@@ -124,3 +124,7 @@ The development library offers All records/Git snapshots filters and type-aware 
 ## Alpha.9 development navigation
 
 The [redesigned workspace](UX-AND-REFRESH.md) groups snapshots/backups under Archive and refresh/compare/migrate/history under Transfers. Home shows the next action and recent activity. Header/Settings support Light, Dark and AMOLED for the current session. Existing encryption and migration confirmation checks remain mandatory. Source refresh and bulk lists are explicit session workflows; pending durable queue work is documented separately. [Full Linux/Windows acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46412699695) passed on signed `aac71fa`; alpha.8 remains the published installer release. Unreleased CI-tested preview packages, checksums and provenance are retained locally in ignored `dist-desktop/preview-aac71fa/`.
+
+## Encrypted connection profiles and durable refresh queues
+
+Development builds manage [connection profiles and durable queues](CONNECTIONS-AND-QUEUES.md) in Settings and Transfers. Profiles save provider/instance metadata only. Queues save source/name/LFS policy and immutable attempt/result evidence; credentials and SSH trust are reentered for a run. Pause/owned cancellation and scheduling belong to the Rust worker. Recovered running intents require reviewed requeue and never auto-start. Native acceptance remains pending; release gates stay open.

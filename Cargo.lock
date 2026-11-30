@@ -1529,6 +1529,7 @@ dependencies = [
  "repo-stealer-library",
  "repo-stealer-migration",
  "repo-stealer-vault",
+ "repo-stealer-workflows",
  "serde",
  "tempfile",
  "zeroize",
@@ -1544,6 +1545,7 @@ dependencies = [
  "repo-stealer-library",
  "repo-stealer-migration",
  "repo-stealer-vault",
+ "repo-stealer-workflows",
  "rpassword",
  "serde",
  "serde_json",
@@ -1585,6 +1587,7 @@ dependencies = [
  "repo-stealer-git",
  "repo-stealer-migration",
  "repo-stealer-vault",
+ "repo-stealer-workflows",
  "serde",
  "serde_json",
  "tempfile",
@@ -1623,6 +1626,22 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "repo-stealer-workflows"
+version = "0.1.0-alpha.9"
+dependencies = [
+ "anyhow",
+ "getrandom 0.2.17",
+ "repo-stealer-git",
+ "repo-stealer-migration",
+ "repo-stealer-vault",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "url",
  "zeroize",
 ]
 

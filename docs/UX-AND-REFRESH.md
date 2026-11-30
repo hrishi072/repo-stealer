@@ -12,17 +12,17 @@ The home screen is a starting point, not an inventory dashboard. It shows the ne
 | Transfers → Migrate | Refresh optionally, prepare, review and execute a new-private migration |
 | Transfers → History | Inspect durable encrypted receipts and destination observations |
 | Activity | Current operation, cancellation and recent session results |
-| Settings | Appearance, storage requirements and capture boundaries |
+| Settings | Appearance, encrypted connection profiles, storage requirements and capture boundaries |
 
 Light, dark and AMOLED use the same semantic color tokens for chrome, forms, pickers, notices and dialogs. AMOLED uses a pure black canvas and sidebar. Theme controls are available in the header and Settings. The initial theme follows the OS preference; an explicit choice lasts for the current app session. No repository details or credentials are saved in browser preferences. Interface text uses a system sans-serif stack; bundled JetBrains Mono remains for paths and object IDs. Layout supports the existing Linux/Windows desktop baseline and narrow/short windows, visible keyboard focus and reduced motion.
 
 ## Refresh encrypted archives
 
-In **Transfers → Refresh & bulk → Refresh archives**, enter a local, HTTPS or SSH source and a unique **new snapshot name**, then add it to the reviewed list. Supply credentials for each source separately. SSH retains explicit host-fingerprint verification and the native/session-agent or private-key choice. Include all-history LFS for local/HTTPS when needed; SSH LFS remains unsupported.
+In **Transfers → Refresh & bulk → Refresh archives**, compose local, HTTPS or SSH sources with unique new snapshot names, then save an encrypted queue of up to 100 entries. Optional HTTPS connection profiles retain provider and instance metadata; credentials stay transient. Review a saved queue explicitly and supply fresh credentials and SSH trust before starting. See [Connections and queues](CONNECTIONS-AND-QUEUES.md) for journal, recovery and CLI details.
 
-Run one capture or a batch of up to 100 entries. Existing streaming capture, encrypted working storage and immutable vault publication remain authoritative. Each entry captures complete reachable history into a new encrypted record; prior snapshots remain recoverable. This is an explicit full capture of newer source state, not incremental Git pack reuse, scheduled monitoring, byte-level resume or an existing-destination push. Source coordinates are reentered rather than inferred from a filename or silently trusted from a restored profile.
+The Rust worker owns the serial queue, persists each capture intent before work and binds completed snapshots by object ID, hash and size. Pause lets the claimed capture finish; stop cancels its owned job. Failures stop the batch. Interrupted attempts require review and a new attempt; they never auto-start or silently adopt a same-name snapshot. Saved metadata and outcomes travel in same-key backups. Unsaved source drafts and run credentials clear on lock or restart.
 
-The batch runs one job at a time and stops at the first failure or **Stop batch**. Cancellation targets only its own active job. Completed snapshots remain committed. Unfinished entries need removal/review and fresh credentials; they are never replayed automatically. Tokens are cleared when the batch ends. Lists stay in renderer memory while navigating, clear on vault lock/change or app restart, and are not included in backups. This session workflow does not complete alpha.9's proposed durable encrypted queue or connection profiles.
+Existing streaming capture, encrypted working storage and immutable publication remain authoritative. Each attempt captures complete reachable history into a new encrypted record; prior snapshots remain recoverable. This is a full capture of newer source state, without incremental pack reuse, scheduling, byte-level resume or existing-destination writes. Local and HTTPS sources can include all-history LFS; SSH LFS remains unsupported.
 
 ## Compare GitHub and GitLab
 
@@ -36,7 +36,7 @@ The fresh-source option completes an encrypted capture before preparing the dest
 
 **Bulk migration** maintains up to 100 source/destination rows for this session. Choose a Git snapshot, provider, optional self-hosted instance and a new personal-namespace repository path for each. **Review** opens the existing guarded composer with that row's destination fixed. Each row requires its own plan, token, expiry and exact confirmation. Submission is tracked by operation ID; only a matching verified backend result marks a row verified. Failed/uncertain/submitted attempts are never retried automatically; inspect Activity and encrypted History. The list is not an unattended multi-destination executor.
 
-Existing destinations are still refused. No existing-repository updates, force sync, bidirectional writes, automatic adoption/deletion, organization/group creation or credential persistence is added. These boundaries follow the selected first-version scope: preview differences and refresh archives. Encrypted migration plans/receipts and captured snapshots continue to travel in same-key backups, even though the temporary UI lists do not.
+Existing destinations are still refused. No existing-repository updates, force sync, bidirectional writes, automatic adoption/deletion, organization/group creation or credential persistence is added. These boundaries follow the selected first-version scope: preview differences and refresh archives. Encrypted migration plans/receipts and captured snapshots continue to travel in same-key backups, while the temporary bulk migration list remains session-only.
 
 Multi-step dispatch supplies the expected vault path. The Rust engine checks it under the same mutex that reserves the next job, closing the gap between a UI status read and dispatch after a vault change. Existing callers without a binding retain their current API contract. Lock clears source selections and transient batch state; no new database or critical vault/backup format is introduced.
 
@@ -49,3 +49,5 @@ Browser regressions cover navigation, all three themes, short/narrow windows, to
 Browser-only home previews (no local operations): [light](screenshots/desktop-home-alpha9-light.png), [dark](screenshots/desktop-home-alpha9-dark.png), [AMOLED](screenshots/desktop-home-alpha9-amoled.png).
 
 Four CI-built test installers are retained locally under ignored `dist-desktop/preview-aac71fa/`, with `BUILD.json` provenance and `SHA256SUMS`. Every file matched the corresponding GitHub asset digest. These are unreleased previews for Linux x86_64 DEB/RPM/AppImage and Windows x86_64 NSIS; alpha.8 remains the published release.
+
+The encrypted profile and durable refresh queue increment supersedes the original session refresh list described by the acceptance run above. Local checks pass; native Linux/Windows acceptance for this increment is pending. Alpha.9 remains unreleased.

@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+repo-stealer-workflows = { path = "../repo-stealer-workflows" }
 repo-stealer-vault = { path = "../repo-stealer-vault" }
 repo-stealer-git = { path = "../repo-stealer-git" }
 repo-stealer-migration = { path = "../repo-stealer-migration" }

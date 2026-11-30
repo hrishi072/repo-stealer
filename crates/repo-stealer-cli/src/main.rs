@@ -3,6 +3,7 @@ use std::{env, fs::File, io::Read, process::ExitCode};
 mod git;
 mod migration;
 mod vault;
+mod workflows;
 
 // Bound input allocation. This prototype handles fixture snapshots, not bulk imports.
 fn read_snapshot(path: &std::ffi::OsStr) -> Result<RefSnapshot, String> {
@@ -21,6 +22,9 @@ fn read_snapshot(path: &std::ffi::OsStr) -> Result<RefSnapshot, String> {
 
 fn run() -> Result<(), String> {
     let args: Vec<_> = env::args_os().skip(1).collect();
+    if args.first().is_some_and(|a| a == "workflows") {
+        return workflows::run(&args[1..]);
+    }
     if args.first().is_some_and(|a| a == "migration") {
         return migration::run(&args[1..]);
     }
@@ -38,7 +42,13 @@ fn run() -> Result<(), String> {
         return vault::run(&args[1..]);
     }
     if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
-        println!("{}\n\n{}\n\n{}", vault::HELP, git::HELP, migration::HELP);
+        println!(
+            "{}\n\n{}\n\n{}\n\n{}",
+            vault::HELP,
+            git::HELP,
+            migration::HELP,
+            workflows::HELP
+        );
         return Ok(());
     }
     if args.len() != 3 || args[0] != "plan" {

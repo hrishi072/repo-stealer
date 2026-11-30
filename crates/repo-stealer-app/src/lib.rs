@@ -41,6 +41,9 @@ impl<'de> Deserialize<'de> for Passphrase {
     deny_unknown_fields
 )]
 pub enum Action {
+    Workflow {
+        request: repo_stealer_workflows::Request,
+    },
     CreateVault {
         path: String,
         passphrase: Passphrase,
@@ -141,6 +144,7 @@ pub enum Action {
 impl Action {
     fn label(&self) -> &'static str {
         match self {
+            Self::Workflow { request } => request.label(),
             Self::InspectRecordTypes => "Inspect encrypted record types",
             Self::CreateVault { .. } => "Create encrypted vault",
             Self::UnlockVault { .. } => "Unlock vault",
@@ -164,6 +168,9 @@ impl Action {
         }
     }
     fn cancellable(&self) -> bool {
+        if let Self::Workflow { request } = self {
+            return request.running();
+        }
         matches!(
             self,
             Self::InspectRecordTypes
@@ -178,6 +185,9 @@ impl Action {
         )
     }
     fn needs_vault(&self) -> bool {
+        if matches!(self, Self::Workflow { .. }) {
+            return true;
+        }
         matches!(
             self,
             Self::InspectRecordTypes
@@ -200,6 +210,9 @@ impl Action {
         )
     }
     fn needs_workspace(&self) -> bool {
+        if let Self::Workflow { request } = self {
+            return request.running();
+        }
         matches!(
             self,
             Self::CaptureLocal { .. }
@@ -215,6 +228,7 @@ impl Action {
 }
 
 pub use repo_stealer_library::{Item, ItemPage};
+pub use repo_stealer_workflows::{Overview as WorkflowOverview, View as WorkflowView};
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VaultStatus {
@@ -281,6 +295,7 @@ pub struct Status {
     pub busy: bool,
     pub jobs: Vec<Job>,
     pub remote_capture: bool,
+    pub workflow: Option<repo_stealer_workflows::View>,
     pub plan: Option<repo_stealer_migration::Summary>,
     pub new_migration: Option<repo_stealer_migration::NewPlan>,
     pub migration_result: Option<repo_stealer_migration::ExecutionReport>,
@@ -295,6 +310,8 @@ struct Inner {
     next_id: u64,
     busy: bool,
     cancelled: Option<Arc<AtomicBool>>,
+    queue_control: Option<Arc<repo_stealer_workflows::Control>>,
+    workflow: Option<repo_stealer_workflows::View>,
     plan: Option<repo_stealer_migration::Plan>,
     new_migration: Option<repo_stealer_migration::NewPlan>,
     migration_result: Option<repo_stealer_migration::ExecutionReport>,
@@ -320,6 +337,8 @@ impl Engine {
                 next_id: 1,
                 busy: false,
                 cancelled: None,
+                queue_control: None,
+                workflow: None,
                 plan: None,
                 new_migration: None,
                 migration_result: None,
@@ -340,6 +359,7 @@ impl Engine {
             busy: inner.busy,
             jobs: inner.jobs.clone(),
             remote_capture: true,
+            workflow: inner.workflow.clone(),
             plan: inner.plan.as_ref().map(|p| p.summary.clone()),
             new_migration: inner.new_migration.clone(),
             migration_result: inner.migration_result.clone(),
@@ -360,10 +380,63 @@ impl Engine {
         inner.migration_history = None;
         inner.vault = None;
         inner.summary = None;
+        inner.workflow = None;
         // The generic activity trail can remain visible while locked, but
         // origin URLs and inventory are decrypted snapshot metadata.
         for job in &mut inner.jobs {
             job.result = None;
+        }
+        Ok(())
+    }
+    pub fn workflows(
+        &self,
+        offset: usize,
+        limit: usize,
+    ) -> Result<repo_stealer_workflows::Overview, String> {
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "application state unavailable")?;
+        repo_stealer_workflows::list(
+            inner
+                .vault
+                .as_ref()
+                .ok_or("Unlock a vault and wait for the active job")?,
+            offset,
+            limit,
+        )
+        .map_err(|_| "Workflow records unavailable. Inspect the vault before retrying.".into())
+    }
+    pub fn refresh_queue(&self, id: &str) -> Result<repo_stealer_workflows::View, String> {
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "application state unavailable")?;
+        repo_stealer_workflows::get_queue(
+            inner
+                .vault
+                .as_ref()
+                .ok_or("Unlock a vault and wait for the active job")?,
+            id,
+        )
+        .map_err(|_| "Queue unreadable or unsupported. No older revision was substituted.".into())
+    }
+    pub fn pause_queue(&self, expected_job: u64) -> Result<(), String> {
+        let mut inner = self
+            .inner
+            .lock()
+            .map_err(|_| "application state unavailable")?;
+        if !inner.busy || inner.jobs.first().is_none_or(|j| j.id != expected_job) {
+            return Err("Queue job changed.".into());
+        }
+        inner
+            .queue_control
+            .as_ref()
+            .ok_or("No refresh queue is running")?
+            .pause()
+            .map_err(|_| "Queue control unavailable")?;
+        if let Some(job) = inner.jobs.first_mut() {
+            job.phase = "Pausing after the claimed capture…".into();
         }
         Ok(())
     }
@@ -436,10 +509,18 @@ impl Engine {
         })
     }
     pub fn cancel(&self) -> Result<(), String> {
+        self.cancel_owned(None)
+    }
+    pub fn cancel_owned(&self, expected_job: Option<u64>) -> Result<(), String> {
         let mut inner = self
             .inner
             .lock()
             .map_err(|_| "application state unavailable")?;
+        if expected_job
+            .is_some_and(|id| !inner.busy || inner.jobs.first().is_none_or(|j| j.id != id))
+        {
+            return Err("Job changed; cancellation refused.".into());
+        }
         let flag = inner
             .cancelled
             .as_ref()
@@ -500,6 +581,15 @@ impl Engine {
         ) {
             inner.migration_history = None;
         }
+        let queue_control = Arc::new(repo_stealer_workflows::Control::default());
+        inner.queue_control = if matches!(&action,Action::Workflow{request} if request.running()) {
+            Some(queue_control.clone())
+        } else {
+            None
+        };
+        if matches!(action, Action::Workflow { .. }) {
+            inner.workflow = None;
+        }
         let id = inner.next_id;
         inner.next_id += 1;
         let flag = Arc::new(AtomicBool::new(false));
@@ -540,7 +630,20 @@ impl Engine {
                 ..Options::default()
             };
             let result = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                perform(action, &mut vault, &mut path, &mut workspace, &options)
+                let changed = |view: &repo_stealer_workflows::View| {
+                    if let Ok(mut inner) = engine.inner.lock() {
+                        inner.workflow = Some(view.clone());
+                    }
+                };
+                perform(
+                    action,
+                    &mut vault,
+                    &mut path,
+                    &mut workspace,
+                    &options,
+                    &queue_control,
+                    &changed,
+                )
             })) {
                 Ok(result) => result,
                 Err(_) => {
@@ -566,7 +669,20 @@ impl Engine {
                 inner.workspace = workspace;
                 inner.busy = false;
                 inner.cancelled = None;
+                inner.queue_control = None;
+                let workflow_state = match &result {
+                    Ok(Outcome::Workflow(view)) => {
+                        if let repo_stealer_workflows::Data::RefreshQueue(queue) = &view.record.data
+                        {
+                            Some(queue.state.clone())
+                        } else {
+                            None
+                        }
+                    }
+                    _ => None,
+                };
                 let result = result.and_then(|outcome| match outcome {
+                    Outcome::Workflow(view)=>{inner.workflow=Some(*view);Ok(None)},
                     Outcome::History(record) => {inner.migration_history = Some(*record); Ok(None)},
                     Outcome::Done => Ok(None),
                     Outcome::Capture(report) => Ok(Some(report)),
@@ -574,6 +690,9 @@ impl Engine {
                     Outcome::NewMigration(plan)=>{inner.new_migration=Some(*plan);Ok(None)},
                     Outcome::Migration(report)=>{let verified=report.state=="verified";inner.migration_result=Some(report);if verified {Ok(None)}else{Err("Migration needs attention. Inspect the encrypted receipts; do not retry the consumed plan.".into())}}
                 });
+                if inner.vault.is_none() {
+                    inner.workflow = None;
+                }
                 if let Some(job) = inner.jobs.iter_mut().find(|job| job.id == id) {
                     job.finished_at = Some(now());
                     match result {
@@ -599,6 +718,32 @@ impl Engine {
                         }
                     }
                 }
+                if let Some(state) = workflow_state {
+                    use repo_stealer_workflows::QueueState;
+                    if let Some(job) = inner.jobs.iter_mut().find(|job| job.id == id) {
+                        match state {
+                            QueueState::Completed => {}
+                            QueueState::Paused => {
+                                job.state = if flag.load(Ordering::Relaxed) {
+                                    "cancelled"
+                                } else {
+                                    "paused"
+                                }
+                                .into();
+                                job.phase =
+                                    "Queue paused; explicit review required to continue".into();
+                            }
+                            QueueState::Stopped => {
+                                job.state = "cancelled".into();
+                                job.phase = "Queue stopped; completed snapshots preserved".into();
+                            }
+                            _ => {
+                                job.state = "failed".into();
+                                job.error=Some("Queue needs review. Inspect its encrypted results; do not replay an uncertain attempt.".into());
+                            }
+                        }
+                    }
+                }
             }
         });
         Ok(id)
@@ -618,6 +763,7 @@ pub struct PlanPage {
     pub total: usize,
 }
 enum Outcome {
+    Workflow(Box<repo_stealer_workflows::View>),
     History(Box<repo_stealer_migration::MigrationHistory>),
     NewMigration(Box<repo_stealer_migration::NewPlan>),
     Migration(repo_stealer_migration::ExecutionReport),
@@ -632,9 +778,55 @@ fn perform(
     path: &mut Option<String>,
     workspace: &mut Option<WorkspaceStatus>,
     options: &Options,
+    queue_control: &repo_stealer_workflows::Control,
+    changed: &dyn Fn(&repo_stealer_workflows::View),
 ) -> Result<Outcome, String> {
     let result = || -> Result<Outcome, Box<dyn std::error::Error + Send + Sync>> {
         match action {
+            Action::Workflow { request } => {
+                use repo_stealer_workflows::{create_queue, remove_profile, save_profile, Request};
+                let vault = vault.as_mut().ok_or("Unlock a vault first")?;
+                let view = match request {
+                    Request::SaveProfile {
+                        id,
+                        expected_revision,
+                        label,
+                        provider,
+                        instance,
+                    } => save_profile(
+                        vault,
+                        id.as_deref(),
+                        expected_revision,
+                        label,
+                        provider,
+                        instance.as_deref(),
+                    )?,
+                    Request::RemoveProfile {
+                        id,
+                        expected_revision,
+                    } => remove_profile(vault, &id, expected_revision)?,
+                    Request::CreateQueue {
+                        label,
+                        items,
+                        retry_of,
+                    } => create_queue(vault, label, items, retry_of)?,
+                    Request::RunQueue { reference, inputs } => {
+                        let root = Workspace::open(Path::new(
+                            &workspace.as_ref().ok_or("workspace required")?.path,
+                        ))?;
+                        repo_stealer_workflows::run(
+                            vault,
+                            &reference,
+                            inputs,
+                            &root,
+                            options,
+                            queue_control,
+                            changed,
+                        )?
+                    }
+                };
+                return Ok(Outcome::Workflow(Box::new(view)));
+            }
             Action::InspectRecordTypes => {
                 repo_stealer_library::inspect_types(
                     vault.as_mut().ok_or("Unlock a vault first.")?,
@@ -1043,6 +1235,39 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         panic!("background job did not finish");
+    }
+    #[test]
+    fn queue_controls_reject_stale_jobs_without_cancelling_the_active_job() {
+        let engine = Engine::new();
+        let flag = Arc::new(AtomicBool::new(false));
+        {
+            let mut inner = engine.inner.lock().unwrap();
+            inner.busy = true;
+            inner.cancelled = Some(flag.clone());
+            inner.queue_control = Some(Arc::new(repo_stealer_workflows::Control::default()));
+            inner.jobs.push(Job {
+                id: 9,
+                label: "Run durable refresh queue".into(),
+                state: "running".into(),
+                phase: "Capturing".into(),
+                started_at: 0,
+                finished_at: None,
+                error: None,
+                cancellable: true,
+                result: None,
+            });
+        }
+        assert!(engine.cancel_owned(Some(8)).is_err());
+        assert!(engine.pause_queue(8).is_err());
+        assert!(!flag.load(Ordering::Relaxed));
+        assert!(engine.pause_queue(9).is_ok());
+        assert!(!flag.load(Ordering::Relaxed));
+        assert!(engine.cancel_owned(Some(9)).is_ok());
+        assert!(flag.load(Ordering::Relaxed));
+        flag.store(false, Ordering::Relaxed);
+        engine.inner.lock().unwrap().jobs[0].id = 10;
+        assert!(engine.cancel_owned(Some(9)).is_err());
+        assert!(!flag.load(Ordering::Relaxed));
     }
     #[test]
     fn locked_operations_are_gated_and_passwords_are_not_status_data() {

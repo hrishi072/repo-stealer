@@ -2,6 +2,14 @@
 
 Sections are chronological milestone records, newest first; earlier pending statements describe their historical stage.
 
+## 2026-11-30 — encrypted profiles and durable queues in progress
+
+**Direction:** Implement encrypted connection profiles and durable bulk refresh queues, retain Linux/Windows, update docs and push signed commits. Hold alpha.9 until the full batch passes.
+
+**Implementation:** New shared workflow crate; schema-1 immutable encrypted profile revisions/tombstones and queue intent/results inside unchanged vault/backup objects. Strict latest-record identity/revision/hash handling, no fallback, exact profile origin/prefix bindings, per-attempt transient credentials/trust, sequential Rust worker, pause/owned cancellation/drain-before-lock, new reviewed attempts after ambiguous publication. CLI `workflows` commands and desktop Settings/Transfers integration are implemented locally. Migration connection selection clears credentials/supersedes prior review. See [formats, behavior and limits](docs/CONNECTIONS-AND-QUEUES.md).
+
+**Validation status:** All 52 workspace Rust tests pass locally (one privileged UDisks2 test excluded), along with 42 browser regressions, production frontend build, root Clippy, formatting and fixture syntax checks. A schema-1 synthetic golden backup is committed for compatibility; the published alpha.8 CLI verifies it and its restored vault. Native CLI/desktop/reciprocal fixtures are integrated but acceptance is still pending. Continue native CI through failures to acceptance, then record the tested signed source. No alpha.9 tag/release. Discovery and remaining readiness/platform/release gates stay open.
+
 ## 2026-11-30 — desktop redesign and explicit refresh workflows
 
 **Direction:** Quiet homepage and professional task hierarchy; light/dark/AMOLED; newer-source archive captures, source refresh before migration, visible cross-provider differences and bulk options. User chose read-only differences plus archive refresh, preserving existing destinations.

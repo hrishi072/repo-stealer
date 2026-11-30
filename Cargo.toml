@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/repo-stealer-core", "crates/repo-stealer-cli", "crates/repo-stealer-vault", "crates/repo-stealer-git", "crates/repo-stealer-app", "crates/repo-stealer-migration", "crates/repo-stealer-library"]
+members = ["crates/repo-stealer-core", "crates/repo-stealer-cli", "crates/repo-stealer-vault", "crates/repo-stealer-git", "crates/repo-stealer-app", "crates/repo-stealer-migration", "crates/repo-stealer-library", "crates/repo-stealer-workflows"]
 resolver = "2"
 
 [workspace.package]

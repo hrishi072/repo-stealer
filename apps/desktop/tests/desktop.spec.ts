@@ -1,15 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Status, Item } from '../src/api';
+import type {WorkflowView,WorkflowRequest,QueueData} from '../src/Workflows';
 
 async function mockDesktop(page: Page, unlocked = false, workspace = false, plan = false, migration = false, platform = 'linux', records?: Item[], failureAt = 0, holdCapture = false) {
   await page.addInitScript(({ unlocked, workspace, plan, migration, platform, records, failureAt, holdCapture }) => {
     const state:Status = { version: '0.1.0-alpha.5', platform, vault: unlocked ? { path: '/synthetic/vault', itemCount: 1, totalBytes: 4096 } : null, workspace: workspace ? { path: '/synthetic/luks/work', encryption: 'LinuxLuks' } : null, busy: false, jobs: [] as unknown[], remoteCapture: true, plan: plan ? {schema:1,observedAt:10,provider:'gitlab',deployment:'self_hosted',instance:'https://git.example/platform/',requestedRepository:'group/sub/repo',sourceName:'history',sourceSha256:'a'.repeat(64),sourceVerification:'authenticated_manifest',actor:{id:1,login:'fixture'},repository:null,policies:[{endpoint:'protected_branches',complete:false,count:0,issue:{code:'access_denied',status:403,retryAfterSeconds:null}}],blockers:[],warnings:['policy_coverage_incomplete_never_assume_unprotected'],apiIssues:[],destinationFingerprint:'b'.repeat(64),destinationHead:null,sourceExcludedRefs:2,destinationExcludedRefs:1,rows:41,counts:{create_candidate:41},executionSupported:false,writeAuthorization:'unproven'} : null };
     state.newMigration=migration ? {id:'1'.repeat(32),expiresAt:Math.floor(Date.now()/1000)+900,provider:'github',instance:'https://github.com/',deployment:'cloud',repository:'fixture/new-private',actor:{id:10,login:'fixture'},sourceName:'history',sourceSha256:'a'.repeat(64),defaultBranch:'main',refCount:5,refs:{'refs/heads/main':'b'.repeat(40)},excludedRefs:2,visibility:'private',automation:'disabled',scopeProof:'classic_repo_workflow'} : null;
-    let nextJob=0,captures=0;
+    let nextJob=0,captures=0,nextWorkflow=10;
+    const profiles:Record<string,WorkflowView>={},queues:Record<string,WorkflowView>={};
     const calls: { command: string; args: unknown }[] = [];
-    Object.assign(window, { __desktopTestCalls: calls, __TAURI_INTERNALS__: { invoke: async (command: string, args: unknown) => {
+    Object.assign(window, { __desktopTestWorkflows:{profiles,queues}, __desktopTestCalls: calls, __TAURI_INTERNALS__: { invoke: async (command: string, args: unknown) => {
       calls.push({ command, args });
-      if (command === 'get_status') return state;
+      if (command === 'get_status') return structuredClone(state);
+      if(command==='get_workflows'){const {offset,limit}=args as {offset:number;limit:number};return structuredClone({profiles:Object.values(profiles).filter(v=>v.record.data.data),queues:Object.values(queues).slice(offset,offset+limit).map(v=>{const q=v.record.data.data as QueueData;return{reference:v.reference,label:q.label,state:q.state,captured:q.items.filter(i=>i.state==='captured').length,total:q.items.length};}),totalQueues:Object.keys(queues).length,unreadable:[]});}
+      if(command==='get_refresh_queue')return structuredClone(queues[(args as {id:string}).id]);
       if (command === 'inspect_ssh_host') return [{algorithm:'ssh-ed25519',key:'synthetic-public-key',fingerprint:'SHA256:synthetic-reviewed-host-key'}];
       if (command === 'get_workspace_setup') return {recommendedImage:'/synthetic/working-storage.rsworkspace',serviceAvailable:true,containerExists:false};
       if (command === 'get_migration_history') {
@@ -23,9 +27,22 @@ async function mockDesktop(page: Page, unlocked = false, workspace = false, plan
         return {items:found.slice(offset,offset+limit),total:found.length};
       }
       if (command === 'get_plan_rows') { const {offset,limit}=args as {offset:number;limit:number}; return {total:41,rows:Array.from({length:Math.min(limit,41-offset)},(_,n)=>({name:`refs/heads/branch-${offset+n}`,sourceOid:'c'.repeat(40),destinationOid:null,change:'create_candidate'}))}; }
-      if (command === 'lock_vault') { state.vault = null; state.plan = null; state.newMigration=null;state.migrationResult=null;state.migrationHistory=null; return; }
+      if (command === 'lock_vault') { state.vault = null; state.plan = null; state.newMigration=null;state.migrationResult=null;state.migrationHistory=null;state.workflow=null; return; }
       if (command === 'start_job') {
-        const {action}=args as {action:{kind:string;planId:string;name:string;repository:string;provider:string;instance:string}};
+        const {action}=args as {action:{kind:string;planId:string;name:string;repository:string;provider:string;instance:string;request?:WorkflowRequest}};
+        if(action.kind==='workflow'&&action.request){
+          const request=action.request,id=++nextJob;
+          const view=(data:WorkflowView['record']['data'],old?:WorkflowView):WorkflowView=>{const logical=old?.reference.id??(++nextWorkflow).toString(16).padStart(32,'0'),revision=old?old.reference.revision+1:0;return{reference:{id:logical,revision,sha256:(revision+1).toString(16).padStart(64,'a')},record:{schema:1,id:logical,revision,previousSha256:old?.reference.sha256??null,data}};};
+          if(request.kind==='save_profile'){const v=view({recordType:'connection_profile',data:{label:request.label,provider:request.provider,instance:request.instance?request.instance.replace(/\/?$/,'/'):request.provider==='github'?'https://github.com/':'https://gitlab.com/',cloud:!request.instance}},request.id?profiles[request.id]:undefined);profiles[v.reference.id]=v;state.workflow=v;}
+          if(request.kind==='remove_profile'){const v=view({recordType:'connection_profile',data:null},profiles[request.id]);profiles[request.id]=v;state.workflow=v;}
+          if(request.kind==='create_queue'){const v=view({recordType:'refresh_queue',data:{label:request.label,state:'paused',retryOf:request.retryOf,items:request.items.map((draft,index)=>({attemptId:(index+1).toString(16).padStart(32,'0'),draft,state:'pending',snapshot:null,failure:null}))}});queues[v.reference.id]=v;state.workflow=v;}
+          let held=false,failed=false;
+          if(request.kind==='run_queue'){const old=queues[request.reference.id],data=structuredClone(old.record.data.data) as QueueData;data.state=holdCapture?'running':failureAt?'needs_review':'completed';held=holdCapture;failed=failureAt>0;
+            for(const item of data.items.filter(i=>i.state==='pending')){if(held){item.state='running';break;}if(failed){item.state='failed';item.failure='capture_failed';break;}item.state='captured';item.snapshot={id:'c'.repeat(32),name:item.draft.name,sha256:'d'.repeat(64),size:1};}
+            const v=view({recordType:'refresh_queue',data},old);queues[v.reference.id]=v;state.workflow=v;
+          }
+          state.busy=held;state.jobs=[{id,label:request.kind==='run_queue'?'Run durable refresh queue':'Save encrypted workflow',state:held?'running':failed?'failed':'completed',phase:'Synthetic fixture',startedAt:Date.now(),finishedAt:held?null:Date.now(),error:failed?'Queue needs review':null,cancellable:request.kind==='run_queue'}];return id;
+        }
         if(action.kind==='inspect_migration')state.migrationHistory={
           plan:{id:action.planId,expiresAt:901,provider:'github',instance:'https://github.com/',deployment:'cloud',repository:'fixture/recovered-private',actor:{id:10,login:'fixture'},sourceName:'recovered-source',sourceSha256:'a'.repeat(64),defaultBranch:'main',refCount:1,refs:{'refs/heads/main':'b'.repeat(40)},excludedRefs:0,visibility:'private',automation:'disabled',scopeProof:'classic_repo_workflow'},
           state:'interrupted_needs_attention',lastPhase:'transferred',repositoryId:91,receipts:[{phase:'intent',time:2,repositoryId:null,failureCode:null},{phase:'transferred',time:2,repositoryId:null,failureCode:null}],reconciliations:[]};
@@ -39,7 +56,7 @@ async function mockDesktop(page: Page, unlocked = false, workspace = false, plan
         state.busy=held;state.jobs=[{id,label:action.kind,state:held?'running':failed?'failed':'completed',phase:'Synthetic fixture',startedAt:Date.now(),finishedAt:held?null:Date.now(),error:failed?'Synthetic capture failure':null,cancellable:true}];
         return id;
       }
-      if(command==='cancel_job'){state.busy=false;if(state.jobs[0])state.jobs[0].state='cancelled';return;}
+      if(command==='cancel_job'||command==='pause_queue'){state.busy=false;if(state.jobs[0])state.jobs[0].state=command==='pause_queue'?'paused':'cancelled';const v=state.workflow;if(v?.record.data.recordType==='refresh_queue'){v.record.data.data.state=command==='pause_queue'?'paused':'stopped';const first=v.record.data.data.items.find(i=>i.state==='running');if(first){first.state=command==='pause_queue'?'captured':'cancelled';if(first.state==='captured')first.snapshot={id:'c'.repeat(32),name:first.draft.name,sha256:'d'.repeat(64),size:1};}v.reference.revision++;v.reference.sha256='e'.repeat(64);}return;}
       if (command === 'choose_path') return '/synthetic/chosen';
       throw new Error('Unexpected test command: ' + command);
     } } });
@@ -491,35 +508,29 @@ test('quiet home and three complete themes work at desktop and narrow widths',as
  expect(await page.evaluate(()=>localStorage.length+sessionStorage.length)).toBe(0);
 });
 
-test('bulk refresh captures sequentially, keeps names and clears credentials',async({page})=>{
+async function saveQueue(page:Page,label='Synthetic refresh'){
+ await page.getByLabel('Queue label',{exact:true}).fill(label);await page.getByRole('button',{name:'Save encrypted queue',exact:true}).click();await expect(page.getByRole('region',{name:'Durable queue review'})).toBeVisible();
+}
+
+test('durable queue saves no credentials and runs only after exact review',async({page})=>{
  await mockDesktop(page,true,true);await page.goto('/');await navigate(page,'Transfers');
- await page.getByText('Source credentials & private CA',{exact:true}).click();
- await page.getByLabel('Source Git username',{exact:true}).fill('fixture');await page.getByLabel('Source access token',{exact:true}).fill('synthetic-source-secret');
- await addRefresh(page,'new-first');await addRefresh(page,'new-second','https://gitlab.com/fixture/source.git');
- await page.getByRole('button',{name:'Run reviewed captures'}).click();
- await expect(page.getByRole('region',{name:'Refresh list'}).getByText('Captured',{exact:true})).toHaveCount(2);
- const sent=await actions(page);expect(sent.map(action=>action.name)).toEqual(['new-first','new-second']);
- expect(sent[0].token).toBe('synthetic-source-secret');expect(sent[1].token).toBeNull();
- expect(await page.content()).not.toContain('synthetic-source-secret');
- await page.getByRole('button',{name:'Lock vault',exact:true}).click();
- await expect(page.getByText('new-first',{exact:true})).toHaveCount(0);
+ await addRefresh(page,'new-first');await addRefresh(page,'new-second','https://gitlab.com/fixture/source.git');await saveQueue(page);
+ const region=page.getByRole('region',{name:'Durable queue review'});await expect(region.getByRole('button',{name:'Run reviewed captures'})).toBeDisabled();
+ await region.getByText('Review source access: new-first',{exact:true}).click();await region.getByText('Source credentials & private CA',{exact:true}).first().click();await region.getByLabel('Source Git username',{exact:true}).first().fill('fixture');await region.getByLabel('Source access token',{exact:true}).first().fill('synthetic-source-secret');
+ await region.getByLabel('Confirm reviewed queue sources').check();await region.getByRole('button',{name:'Run reviewed captures'}).click();await expect(region.getByText('captured',{exact:true})).toHaveCount(2);
+ const sent=await actions(page);const saved=sent[0].request as Extract<WorkflowRequest,{kind:'create_queue'}>;expect(saved.kind).toBe('create_queue');expect(JSON.stringify(saved)).not.toContain('synthetic-source-secret');const run=sent[1].request as Extract<WorkflowRequest,{kind:'run_queue'}>;expect(run.inputs.map(i=>i.reviewed.name)).toEqual(['new-first','new-second']);expect(run.inputs[0].token).toBe('synthetic-source-secret');expect(run.inputs[1].token).toBeNull();
+ expect(await page.content()).not.toContain('synthetic-source-secret');await page.getByRole('button',{name:'Lock vault',exact:true}).click();await expect(page.getByText('new-first',{exact:true})).toHaveCount(0);
 });
 
-test('bulk refresh stops on error and never silently runs later entries',async({page})=>{
- await mockDesktop(page,true,true,false,false,'linux',undefined,1);await page.goto('/');await navigate(page,'Transfers');
- await addRefresh(page,'will-fail');await addRefresh(page,'must-not-run');await page.getByRole('button',{name:'Run reviewed captures'}).click();
- await expect(page.getByRole('region',{name:'Refresh list'}).getByText('Needs review',{exact:true})).toBeVisible();
- expect((await actions(page)).map(action=>action.name)).toEqual(['will-fail']);
- await expect(page.getByRole('button',{name:'Run reviewed captures'})).toBeDisabled();
+test('durable queue failure retains pending work and requires a new review',async({page})=>{
+ await mockDesktop(page,true,true,false,false,'linux',undefined,1);await page.goto('/');await navigate(page,'Transfers');await addRefresh(page,'will-fail');await addRefresh(page,'must-not-run');await saveQueue(page);
+ const region=page.getByRole('region',{name:'Durable queue review'});await region.getByLabel('Confirm reviewed queue sources').check();await region.getByRole('button',{name:'Run reviewed captures'}).click();await expect(region.getByText('failed',{exact:true})).toBeVisible();await expect(region.getByText('pending',{exact:true})).toBeVisible();await expect(region.getByRole('button',{name:'Run reviewed captures'})).toBeDisabled();expect((await actions(page)).filter(a=>(a.request as WorkflowRequest)?.kind==='run_queue')).toHaveLength(1);
 });
 
-test('stopping a bulk refresh cancels the active job without starting the next',async({page})=>{
- await mockDesktop(page,true,true,false,false,'linux',undefined,0,true);await page.goto('/');await navigate(page,'Transfers');
- await addRefresh(page,'held');await addRefresh(page,'later');await page.getByRole('button',{name:'Run reviewed captures'}).click();
- await expect(page.getByText('Capturing',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Stop batch',exact:true}).click();
- await expect(page.getByRole('button',{name:'Run reviewed captures'})).toBeDisabled();
- expect((await actions(page)).map(action=>action.name)).toEqual(['held']);
- await expect.poll(()=>page.evaluate(()=>(window as unknown as {__desktopTestCalls:{command:string}[]}).__desktopTestCalls.some(c=>c.command==='cancel_job'))).toBe(true);
+test('durable stop targets its own job and does not schedule another item',async({page})=>{
+ await mockDesktop(page,true,true,false,false,'linux',undefined,0,true);await page.goto('/');await navigate(page,'Transfers');await addRefresh(page,'held');await addRefresh(page,'later');await saveQueue(page);
+ const region=page.getByRole('region',{name:'Durable queue review'});await region.getByLabel('Confirm reviewed queue sources').check();await region.getByRole('button',{name:'Run reviewed captures'}).click();await expect(region.getByText('running',{exact:true})).toBeVisible();await region.getByRole('button',{name:'Stop batch',exact:true}).click();await expect(region.getByText('cancelled',{exact:true})).toBeVisible();await expect(region.getByText('pending',{exact:true})).toBeVisible();
+ const call=await page.evaluate(()=>(window as unknown as {__desktopTestCalls:{command:string;args:{expectedJob?:number}}[]}).__desktopTestCalls.find(c=>c.command==='cancel_job'));expect(call?.args.expectedJob).toBe(2);
 });
 
 test('compare captures one host then prepares read-only differences against the other',async({page})=>{
@@ -596,5 +607,42 @@ test('snapshot suggestions hide old candidates immediately when a query changes'
 test('source SSH inspection preserves key-path edits made while discovery is pending',async({page})=>{
  await mockDesktop(page,true,true);
  await page.addInitScript(()=>{const internal=(window as unknown as {__TAURI_INTERNALS__:{invoke:(command:string,args:unknown)=>Promise<unknown>}}).__TAURI_INTERNALS__;const invoke=internal.invoke;internal.invoke=async(command,args)=>{if(command==='inspect_ssh_host')await new Promise(resolve=>setTimeout(resolve,1200));return invoke(command,args);};});
- await page.goto('/');await navigate(page,'Transfers');await page.getByLabel('Source connection',{exact:true}).selectOption('ssh');await page.getByLabel('Source clone URL',{exact:true}).fill('git@github.com:fixture/source.git');await page.getByRole('button',{name:'Private key file',exact:true}).click();await page.getByLabel('SSH private key',{exact:true}).fill('/synthetic/old-key');await page.getByRole('button',{name:'Inspect host key',exact:true}).click();await page.getByLabel('SSH private key',{exact:true}).fill('/synthetic/reselected-key');await expect(page.locator('.ssh-fingerprint')).toContainText('SHA256:synthetic');await expect(page.getByLabel('SSH private key',{exact:true})).toHaveValue('/synthetic/reselected-key');
+ await page.goto('/');await navigate(page,'New migrations');await page.getByLabel('Refresh from source before preparing migration').check();await page.getByLabel('Source connection',{exact:true}).selectOption('ssh');await page.getByLabel('Source clone URL',{exact:true}).fill('git@github.com:fixture/source.git');await page.getByRole('button',{name:'Private key file',exact:true}).click();await page.getByLabel('SSH private key',{exact:true}).fill('/synthetic/old-key');await page.getByRole('button',{name:'Inspect host key',exact:true}).click();await page.getByLabel('SSH private key',{exact:true}).fill('/synthetic/reselected-key');await expect(page.locator('.ssh-fingerprint')).toContainText('SHA256:synthetic');await expect(page.getByLabel('SSH private key',{exact:true})).toHaveValue('/synthetic/reselected-key');
+});
+
+
+async function seedConnection(page:Page){
+ await page.addInitScript(()=>{const store=(window as unknown as {__desktopTestWorkflows:{profiles:Record<string,WorkflowView>}}).__desktopTestWorkflows;const id='f'.repeat(32);store.profiles[id]={reference:{id,revision:0,sha256:'1'.repeat(64)},record:{schema:1,id,revision:0,previousSha256:null,data:{recordType:'connection_profile',data:{label:'Synthetic GitLab connection',provider:'gitlab',instance:'https://git.example.invalid/platform/',cloud:false}}}};});
+}
+
+test('encrypted profile CRUD uses revisions and renders labels safely',async({page})=>{
+ await mockDesktop(page,true,true);await page.goto('/');await navigate(page,'Settings');const profiles=page.getByRole('region',{name:'Encrypted connection profiles'});
+ await profiles.getByLabel('Connection label',{exact:true}).fill('<img src=x>');await profiles.getByLabel('Connection provider',{exact:true}).selectOption('gitlab');await profiles.getByLabel('Connection instance',{exact:true}).fill('https://git.example.invalid/platform');await profiles.getByRole('button',{name:'Save encrypted profile',exact:true}).click();await expect(profiles.locator('.batch-row')).toContainText('<img src=x>');await expect(profiles.locator('img')).toHaveCount(0);
+ await profiles.getByRole('button',{name:'Edit',exact:true}).click();await profiles.getByLabel('Connection label',{exact:true}).fill('Renamed');await profiles.getByRole('button',{name:'Save profile revision',exact:true}).click();await expect(profiles.locator('.batch-row')).toContainText('Renamed');await profiles.getByRole('button',{name:'Remove',exact:true}).click();await expect(profiles.locator('.batch-row')).toHaveCount(0);
+ const requests=(await actions(page)).map(a=>a.request as WorkflowRequest);expect(requests.map(r=>r.kind)).toEqual(['save_profile','save_profile','remove_profile']);expect((requests[1] as Extract<WorkflowRequest,{kind:'save_profile'}>).expectedRevision).toBe(0);expect((requests[2] as Extract<WorkflowRequest,{kind:'remove_profile'}>).expectedRevision).toBe(1);expect(await page.evaluate(()=>localStorage.length+sessionStorage.length)).toBe(0);
+});
+
+test('loading a saved connection clears credentials and supersedes an old migration review',async({page})=>{
+ await mockDesktop(page,true,true,false,true);await seedConnection(page);await page.goto('/');await navigate(page,'New migrations');await expect(page.getByRole('region',{name:'New private migration review'})).toBeVisible();await page.getByLabel('Execute migration token',{exact:true}).fill('synthetic-old-token');await page.getByLabel('Saved connection',{exact:true}).selectOption('f'.repeat(32));await expect(page.getByLabel('New migration provider',{exact:true})).toHaveValue('gitlab');await expect(page.getByLabel('New migration instance',{exact:true})).toHaveValue('https://git.example.invalid/platform/');await expect(page.getByLabel('New migration token',{exact:true})).toHaveValue('');await expect(page.getByRole('region',{name:'New private migration review'})).toHaveCount(0);expect(await actions(page)).toHaveLength(0);expect(await page.content()).not.toContain('synthetic-old-token');
+});
+
+test('saved queues survive navigation but require a fresh explicit run review',async({page})=>{
+ await mockDesktop(page,true,true);await page.goto('/');await navigate(page,'Transfers');await addRefresh(page,'persisted');await saveQueue(page,'Durable session');await navigate(page,'Home');await navigate(page,'Transfers');await page.getByRole('button',{name:'Review queue',exact:true}).click();const region=page.getByRole('region',{name:'Durable queue review'});await expect(region.getByText('pending',{exact:true})).toBeVisible();await expect(region.getByRole('button',{name:'Run reviewed captures'})).toBeDisabled();expect((await actions(page)).filter(a=>(a.request as WorkflowRequest)?.kind==='run_queue')).toHaveLength(0);
+});
+
+test('recovered interrupted queues cannot run and requeue excludes captured attempts',async({page})=>{
+ await mockDesktop(page,true,true);await page.addInitScript(()=>{const store=(window as unknown as {__desktopTestWorkflows:{queues:Record<string,WorkflowView>}}).__desktopTestWorkflows;const id='9'.repeat(32);const draft=(name:string)=>({name,source:{mode:'local' as const,location:'/opaque/source'},includeLfs:false,profile:null,previousAttempt:null});store.queues[id]={reference:{id,revision:4,sha256:'9'.repeat(64)},record:{schema:1,id,revision:4,previousSha256:'8'.repeat(64),data:{recordType:'refresh_queue',data:{label:'Recovered',state:'interrupted',retryOf:null,items:[{attemptId:'1'.repeat(32),draft:draft('already-captured'),state:'captured',snapshot:{id:'2'.repeat(32),name:'already-captured',sha256:'3'.repeat(64),size:1},failure:null},{attemptId:'4'.repeat(32),draft:draft('uncertain'),state:'needs_review',snapshot:null,failure:'capture_outcome_unknown'}]}}}};});
+ await page.goto('/');await navigate(page,'Transfers');await page.getByRole('button',{name:'Review queue',exact:true}).click();const region=page.getByRole('region',{name:'Durable queue review'});await expect(region.getByRole('button',{name:'Run reviewed captures'})).toHaveCount(0);expect(await actions(page)).toHaveLength(0);await region.getByRole('button',{name:'Requeue unfinished with new names'}).click();await expect(page.locator('.durable-refresh>.panel').first().locator('.batch-row')).toHaveCount(1);await expect(page.locator('.durable-refresh>.panel').first().locator('.batch-row')).toContainText('uncertain-review-');
+});
+
+test('pause finishes the claimed item and stop-and-lock waits for queue drain',async({page})=>{
+ await mockDesktop(page,true,true,false,false,'linux',undefined,0,true);await page.goto('/');await navigate(page,'Transfers');await addRefresh(page,'first');await addRefresh(page,'second');await saveQueue(page);let region=page.getByRole('region',{name:'Durable queue review'});await region.getByLabel('Confirm reviewed queue sources').check();await region.getByRole('button',{name:'Run reviewed captures'}).click();await region.getByRole('button',{name:'Pause after current'}).click();await expect(region.getByText('captured',{exact:true})).toHaveCount(1);await expect(region.getByText('pending',{exact:true})).toHaveCount(1);await expect(region.getByRole('button',{name:'Run reviewed captures'})).toBeDisabled();await region.getByLabel('Confirm reviewed queue sources').check();await region.getByRole('button',{name:'Run reviewed captures'}).click();await region.getByRole('button',{name:'Stop and lock'}).click();await expect(region).toHaveCount(0);await expect(page.getByRole('button',{name:'Vault locked',exact:true})).toBeVisible();const calls=await page.evaluate(()=>(window as unknown as {__desktopTestCalls:{command:string}[]}).__desktopTestCalls);expect(calls.findIndex(c=>c.command==='cancel_job')).toBeLessThan(calls.findIndex(c=>c.command==='lock_vault'));
+});
+
+
+test('a delayed pre-lock status response cannot restore decrypted workflow state',async({page})=>{
+ await mockDesktop(page,true,true);await seedConnection(page);
+ await page.addInitScript(()=>{const w=window as unknown as {__TAURI_INTERNALS__:{invoke:(c:string,a:unknown)=>Promise<unknown>};armStatusDelay?:boolean;statusDelayStarted?:boolean;statusDelayFinished?:boolean};const invoke=w.__TAURI_INTERNALS__.invoke;w.__TAURI_INTERNALS__.invoke=async(c,a)=>{const value=await invoke(c,a);if(c==='get_status'&&w.armStatusDelay){w.armStatusDelay=false;w.statusDelayStarted=true;await new Promise(resolve=>setTimeout(resolve,1700));w.statusDelayFinished=true;}return value;};});
+ await page.goto('/');await navigate(page,'Settings');await expect(page.getByText('Synthetic GitLab connection',{exact:true})).toBeVisible();await page.evaluate(()=>{(window as unknown as {armStatusDelay:boolean}).armStatusDelay=true;});await expect.poll(()=>page.evaluate(()=>(window as unknown as {statusDelayStarted?:boolean}).statusDelayStarted)).toBe(true);
+ await page.getByRole('button',{name:'Lock vault',exact:true}).click();await expect(page.getByRole('button',{name:'Vault locked',exact:true})).toBeVisible();await expect.poll(()=>page.evaluate(()=>(window as unknown as {statusDelayFinished?:boolean}).statusDelayFinished)).toBe(true);await expect(page.getByRole('button',{name:'Vault locked',exact:true})).toBeVisible();await expect(page.getByText('Synthetic GitLab connection',{exact:true})).toHaveCount(0);
 });

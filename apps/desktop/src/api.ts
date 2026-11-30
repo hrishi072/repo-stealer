@@ -1,14 +1,16 @@
 import { invoke } from '@tauri-apps/api/core';
 
-export type RecordKind = 'git_snapshot'|'migration_plan'|'migration_receipt'|'migration_report'|'unknown'|'unreadable';
+export type RecordKind = 'connection_profile'|'refresh_queue'|'git_snapshot'|'migration_plan'|'migration_receipt'|'migration_report'|'unknown'|'unreadable';
 export type Item = {name:string;size:number;sha256:string;kind:RecordKind;migrationId:string|null};
 export type CaptureProvenance = { lfs?: {objects:number;bytes:number}|null; url: string; advertisedRefCount: number; headAdvertised: boolean; inventory: { headSubmodules: number; headLfsPointers: number; smallBlobsScanned: number; smallBlobsTotal: number; lfsScanComplete: boolean } };
-export type Job = { id: number; label: string; state: 'running'|'completed'|'failed'|'cancelled'; phase: string; startedAt: number; finishedAt: number|null; error: string|null; cancellable: boolean; result?: CaptureProvenance|null };
+export type Job = { id: number; label: string; state: 'running'|'completed'|'failed'|'cancelled'|'paused'; phase: string; startedAt: number; finishedAt: number|null; error: string|null; cancellable: boolean; result?: CaptureProvenance|null };
 export type Status = {
+  workflow?: import('./Workflows').WorkflowView|null;
   version: string; platform: string; vault: { path: string; itemCount: number; totalBytes: number; recordIndexSaved?: boolean }|null;
   workspace: { path: string; encryption: string; container?:string|null }|null; busy: boolean; jobs: Job[]; remoteCapture: boolean; plan?: PlanSummary|null; newMigration?: NewMigration|null; migrationResult?: MigrationResult|null; migrationHistory?: MigrationHistory|null;
 };
 export type Action =
+  |{kind:'workflow';request:import('./Workflows').WorkflowRequest}
   | {kind:'inspect_record_types'}
   | { kind: 'create_vault'|'unlock_vault'; path: string; passphrase: string }
   | { kind: 'check_workspace'; path: string; create: boolean }
@@ -34,7 +36,7 @@ export async function getStatus(): Promise<Status> { return desktop ? invoke<Sta
 function requireDesktop() { if (!desktop) throw new Error('Open the desktop app to access local vaults and encrypted working storage.'); }
 export async function startJob(action: Action, expectedVault?:string): Promise<number> { requireDesktop(); return invoke<number>('start_job', { action, expectedVault }); }
 export async function lockVault() { requireDesktop(); return invoke('lock_vault'); }
-export async function cancelJob() { requireDesktop(); return invoke('cancel_job'); }
+export async function cancelJob(expectedJob?:number) { requireDesktop(); return invoke('cancel_job',{expectedJob}); }
 export async function listItems(query: string, offset: number, limit = 20, snapshotsOnly = false): Promise<{ items: Item[]; total: number }> { requireDesktop(); return invoke('get_items', { query, offset, limit, snapshotsOnly }); }
 export async function choosePath(purpose: 'directory'|'backup_open'|'backup_save'|'key_open'|'workspace_save'|'workspace_open'): Promise<string|null> { requireDesktop(); return invoke<string|null>('choose_path', { purpose }); }
 

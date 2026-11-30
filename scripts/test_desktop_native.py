@@ -467,7 +467,22 @@ def desktop_workflow(args, agent):
             # service and keep the original snapshots immutable.
             (source/"new-after-archive.txt").write_text("New source commit for refresh\n")
             git(source,"add",".");git(source,"commit","-m","newer source changes")
+            navigate("Settings")
+            fill("Connection label","Synthetic UI connection")
+            select_value("Connection provider","gitlab")
+            fill("Connection instance","https://git.example.invalid/platform")
+            click("Save encrypted profile");profile_result=completed()
+            profile_id=profile_result["workflow"]["reference"]["id"]
+            assert profile_result["workflow"]["record"]["data"]["data"]["instance"]=="https://git.example.invalid/platform/"
             navigate("Transfers")
+            wait.until(lambda d:d.find_elements(By.CSS_SELECTOR,'select[aria-label="Saved connection"]'))
+            # This picker resets to its placeholder after copying metadata.
+            driver.execute_script("""
+                const element=document.querySelector('select[aria-label="Saved connection"]');
+                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(element,arguments[0]);
+                element.dispatchEvent(new Event('change',{bubbles:true}));
+            """,profile_id)
+            wait.until(lambda d:d.find_element(By.CSS_SELECTOR,'input[aria-label="Source clone URL"]').get_attribute("value")=="https://git.example.invalid/platform/")
             from selenium.webdriver.support.ui import Select
             for name in ("synthetic-bulk-first","synthetic-bulk-second"):
                 select_value("Source connection","local")
@@ -475,9 +490,21 @@ def desktop_workflow(args, agent):
                 click("Add to refresh list")
                 wait.until(lambda d:d.find_element(By.CSS_SELECTOR,'select[aria-label="Source connection"]').get_attribute("value")=="https")
                 wait.until(lambda d:any(e.text==name for e in d.find_elements(By.CSS_SELECTOR,'.batch-row strong')))
+            fill("Queue label","Synthetic durable bulk")
+            click("Save encrypted queue");saved=completed()
+            queue_id=saved["workflow"]["reference"]["id"]
+            navigate("Overview");navigate("Transfers")
+            click("Review queue")
+            wait.until(lambda d:d.find_elements(By.CSS_SELECTOR,'input[aria-label="Confirm reviewed queue sources"]'))
+            driver.find_element(By.CSS_SELECTOR,'input[aria-label="Confirm reviewed queue sources"]').click()
             click("Run reviewed captures")
-            wait.until(lambda d:len([e for e in d.find_elements(By.CSS_SELECTOR,'.batch-row .badge') if e.text=="Captured"])==2)
-            completed()
+            result=completed();assert result["workflow"]["record"]["data"]["data"]["state"]=="completed"
+            assert result["workflow"]["reference"]["id"]==queue_id
+            queue=result["workflow"]["record"]["data"]["data"]
+            assert len(queue["items"])==2 and all(item["state"]=="captured" and item["snapshot"] for item in queue["items"])
+            assert all(item["draft"]["profile"] is None for item in queue["items"]),"Local sources inherited a provider binding"
+            assert TOKEN not in json.dumps(result["workflow"])
+            wait.until(lambda d:len([e for e in d.find_elements(By.CSS_SELECTOR,'section[aria-label="Durable queue review"] .batch-row .badge') if e.get_attribute("textContent")=="captured"])==2)
             navigate("Repositories");fill("Search repository library","synthetic-bulk-first")
             try:
                 def refreshed_card(d):
@@ -560,6 +587,25 @@ def desktop_workflow(args, agent):
             click("Lock vault");wait.until(lambda _:status()["vault"] is None)
             assert not driver.find_elements(By.CSS_SELECTOR,".snapshot-option")
             print("Native mixed-record recovery, explicit type inspection, misleading-name routing, filtered picker/table and Git restore passed.",flush=True)
+            workflow_fixture=pathlib.Path(__file__).resolve().parents[1]/"tests/fixtures/workflows-v1.rsbackup"
+            navigate("Backups");click("Restore backup")
+            fill("Encrypted backup",workflow_fixture);fill("New vault location",root/"workflow-golden-vault");fill("Original vault passphrase","synthetic Git fixture passphrase")
+            click("Restore vault");restored=completed();restore_job=restored["jobs"][0]["id"]
+            navigate("Settings")
+            wait.until(lambda d:any("Golden GitLab connection" in e.get_attribute("textContent") for e in d.find_elements(By.CSS_SELECTOR,'.connections-panel .batch-row')))
+            navigate("Transfers");click("Review queue")
+            wait.until(lambda d:d.find_elements(By.CSS_SELECTOR,'section[aria-label="Durable queue review"]'))
+            text=driver.find_element(By.CSS_SELECTOR,'section[aria-label="Durable queue review"]').get_attribute("textContent")
+            assert "interrupted" in text and "capture outcome unknown" in text,text
+            assert not driver.find_elements(By.XPATH,"//button[normalize-space(.)='Run reviewed captures']")
+            assert not status()["busy"] and status()["jobs"][0]["id"]==restore_job,"Recovery scheduled a capture"
+            click("Requeue unfinished with new names")
+            wait.until(lambda d:len(d.find_elements(By.CSS_SELECTOR,'.durable-refresh>.panel:first-child .batch-row'))==2)
+            assert status()["jobs"][0]["id"]==restore_job,"Drafting a retry scheduled work"
+            click("Lock vault");wait.until(lambda _:status()["vault"] is None)
+            assert "Golden GitLab connection" not in driver.find_element(By.TAG_NAME,"body").get_attribute("textContent")
+            assert not driver.find_elements(By.CSS_SELECTOR,'section[aria-label="Durable queue review"]')
+            print("Native encrypted connection profiles, durable captures, restored interrupted queues, explicit requeue and lock privacy passed.",flush=True)
             print("Native desktop encrypted archive, guarded personal GitHub/GitLab migrations, receipts, lock privacy and recovery passed.")
     finally:
         if driver:

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {SourceFields,emptySource,captureAction} from './SourceFields';
 import {runAndWait} from './workflow';
+import {ConnectionPicker} from './Workflows';
 import {SnapshotPicker} from './SnapshotPicker';
 import { FolderOpen, GitBranch, ShieldCheck } from 'lucide-react';
 import { choosePath, listPlanRows, type Action, type PlanRow, type Status } from './api';
@@ -55,7 +56,7 @@ export function MigrationPlans({ status, onSubmit }: { status: Status; onSubmit:
     <section className="panel"><div className="panel-heading"><div><h2>Compare branches & tags</h2><p>Unlock a vault and verify encrypted working storage first. Enter an existing destination’s canonical repository path.</p></div></div>
       <form onSubmit={event => void submit(event)} className="plan-form">
         <label className="checkbox-field"><input type="checkbox" aria-label="Capture current source before comparing" checked={fresh} disabled={submitting||status.busy} onChange={e=>{setFresh(e.target.checked);setSource(emptySource());}}/>Capture current source before comparing</label>{fresh?<SourceFields value={source} onChange={setSource} disabled={submitting||status.busy}/>:<SnapshotPicker status={status} value={name} onChange={setName} label="Plan source snapshot"/>}
-        <label className="field"><span>Provider</span><select aria-label="Destination provider" value={provider} onChange={event => setProvider(event.target.value as 'github'|'gitlab')}><option value="github">GitHub</option><option value="gitlab">GitLab</option></select></label>
+        <ConnectionPicker disabled={status.busy||submitting} onChoose={p=>{setProvider(p.provider);setSelfHosted(!p.cloud);setInstance(p.cloud?'':p.instance);setToken('');setUsername('');setCaFile('');}}/><label className="field"><span>Provider</span><select aria-label="Destination provider" value={provider} onChange={event => setProvider(event.target.value as 'github'|'gitlab')}><option value="github">GitHub</option><option value="gitlab">GitLab</option></select></label>
         <label className="checkbox-field"><input type="checkbox" aria-label="Self-hosted instance" checked={selfHosted} onChange={event => setSelfHosted(event.target.checked)}/> Self-hosted instance</label>
         {selfHosted && <label className="field"><span>Instance HTTPS URL</span><input aria-label="Destination instance" type="url" required value={instance} onChange={event => setInstance(event.target.value)} placeholder="https://git.example.com/platform"/><small>Web instance root, including any relative URL prefix. API paths are added automatically.</small></label>}
         <label className="field"><span>Destination repository path</span><input aria-label="Destination repository" required maxLength={1024} value={repository} onChange={event => setRepository(event.target.value)} placeholder={provider === 'github' ? 'owner/repository' : 'group/subgroup/project'} autoComplete="off"/></label>

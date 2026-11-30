@@ -121,7 +121,8 @@ pub fn inspect_types(vault: &mut Vault, options: &Options) -> Result<()> {
         } else if repo_stealer_git::is_snapshot_record(&prefix.bytes, entry.size) {
             RecordInfo::new(RecordKind::GitSnapshot)
         } else if entry.size <= 1024 * 1024 {
-            repo_stealer_migration::classify_record(&prefix.bytes)
+            repo_stealer_workflows::classify_record(&prefix.bytes)
+                .or_else(|| repo_stealer_migration::classify_record(&prefix.bytes))
                 .unwrap_or_else(|| RecordInfo::new(RecordKind::Unknown))
         } else {
             RecordInfo::new(RecordKind::Unknown)

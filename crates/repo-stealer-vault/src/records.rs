@@ -9,6 +9,8 @@ const FILE: &str = "record-types.age";
 #[serde(rename_all = "snake_case")]
 pub enum RecordKind {
     GitSnapshot,
+    ConnectionProfile,
+    RefreshQueue,
     MigrationPlan,
     MigrationReceipt,
     MigrationReport,

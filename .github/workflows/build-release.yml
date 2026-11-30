@@ -100,6 +100,10 @@ jobs:
           python scripts/ci_workspace.py create
       - name: Full-history Git on verified encrypted storage
         run: python scripts/test_git.py ${{ matrix.binary }} --fixture-out fixture/git-portable.rsbackup
+      - name: Encrypted profiles and durable refresh queues
+        run: python scripts/test_workflows.py ${{ matrix.binary }} --fixture-out fixture/workflows-portable.rsbackup
+      - name: Read committed workflow schema fixture
+        run: python scripts/test_workflows.py ${{ matrix.binary }} --restore-fixture tests/fixtures/workflows-v1.rsbackup
       - run: python -m pip install paramiko==5.0.0
       - name: SSH clone, host pinning, authentication and offline restore
         run: python scripts/test_ssh.py ${{ matrix.binary }}
@@ -141,7 +145,8 @@ jobs:
           cp fixture/git-portable.rsbackup "fixture/git-$PLATFORM.rsbackup"
           cp fixture/remote-portable.rsbackup "fixture/remote-$PLATFORM.rsbackup"
           cp fixture/lfs-portable.rsbackup "fixture/lfs-$PLATFORM.rsbackup"
-          gh release upload "$STAGING_TAG" dist/* "fixture/fixture-$PLATFORM.rsbackup" "fixture/git-$PLATFORM.rsbackup" "fixture/remote-$PLATFORM.rsbackup" "fixture/lfs-$PLATFORM.rsbackup"
+          cp fixture/workflows-portable.rsbackup "fixture/workflows-$PLATFORM.rsbackup"
+          gh release upload "$STAGING_TAG" dist/* "fixture/fixture-$PLATFORM.rsbackup" "fixture/git-$PLATFORM.rsbackup" "fixture/remote-$PLATFORM.rsbackup" "fixture/lfs-$PLATFORM.rsbackup" "fixture/workflows-$PLATFORM.rsbackup"
       - if: always() && steps.cli_build.outcome == 'success' && steps.native_cache.outputs.cache-hit != 'true'
         name: Retain CLI compiled dependencies
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -291,6 +296,7 @@ jobs:
           gh release download "$STAGING_TAG" --pattern "git-$OTHER.rsbackup" --dir fixture
           gh release download "$STAGING_TAG" --pattern "remote-$OTHER.rsbackup" --dir fixture
           gh release download "$STAGING_TAG" --pattern "lfs-$OTHER.rsbackup" --dir fixture
+          gh release download "$STAGING_TAG" --pattern "workflows-$OTHER.rsbackup" --dir fixture
       - if: runner.os == 'Linux'
         name: Provision encrypted cross-OS restore storage
         run: |
@@ -303,12 +309,14 @@ jobs:
           python scripts/test_git.py repo-stealer-*/repo-stealer --restore-fixture fixture/git-${{ matrix.other }}.rsbackup
           python scripts/test_remote.py repo-stealer-*/repo-stealer --restore-fixture fixture/remote-${{ matrix.other }}.rsbackup
           python scripts/test_lfs.py repo-stealer-*/repo-stealer --restore-fixture fixture/lfs-${{ matrix.other }}.rsbackup
+          python scripts/test_workflows.py repo-stealer-*/repo-stealer --restore-fixture fixture/workflows-${{ matrix.other }}.rsbackup
       - if: runner.os == 'Windows'
         run: |
           python scripts/test_cli.py packages/repo-stealer-windows-x86_64.exe --restore-fixture fixture/fixture-${{ matrix.other }}.rsbackup
           python scripts/test_git.py packages/repo-stealer-windows-x86_64.exe --restore-fixture fixture/git-${{ matrix.other }}.rsbackup
           python scripts/test_remote.py packages/repo-stealer-windows-x86_64.exe --restore-fixture fixture/remote-${{ matrix.other }}.rsbackup
           python scripts/test_lfs.py packages/repo-stealer-windows-x86_64.exe --restore-fixture fixture/lfs-${{ matrix.other }}.rsbackup
+          python scripts/test_workflows.py packages/repo-stealer-windows-x86_64.exe --restore-fixture fixture/workflows-${{ matrix.other }}.rsbackup
       - if: always() && runner.os == 'Linux'
         name: Inspect raw encrypted cross-OS storage
         run: python scripts/ci_workspace.py destroy
