@@ -592,3 +592,9 @@ test('snapshot suggestions hide old candidates immediately when a query changes'
  const suggestions=page.getByLabel('Saved snapshot suggestions',{exact:true});await expect(suggestions.getByRole('button',{name:'old-snapshot',exact:false})).toBeVisible();
  await page.getByLabel('New migration source',{exact:true}).fill('new');await expect(suggestions.getByRole('button',{name:'old-snapshot',exact:false})).toHaveCount(0,{timeout:100});await expect(suggestions.getByRole('button',{name:'new-snapshot',exact:false})).toBeVisible();
 });
+
+test('source SSH inspection preserves key-path edits made while discovery is pending',async({page})=>{
+ await mockDesktop(page,true,true);
+ await page.addInitScript(()=>{const internal=(window as unknown as {__TAURI_INTERNALS__:{invoke:(command:string,args:unknown)=>Promise<unknown>}}).__TAURI_INTERNALS__;const invoke=internal.invoke;internal.invoke=async(command,args)=>{if(command==='inspect_ssh_host')await new Promise(resolve=>setTimeout(resolve,1200));return invoke(command,args);};});
+ await page.goto('/');await navigate(page,'Transfers');await page.getByLabel('Source connection',{exact:true}).selectOption('ssh');await page.getByLabel('Source clone URL',{exact:true}).fill('git@github.com:fixture/source.git');await page.getByRole('button',{name:'Private key file',exact:true}).click();await page.getByLabel('SSH private key',{exact:true}).fill('/synthetic/old-key');await page.getByRole('button',{name:'Inspect host key',exact:true}).click();await page.getByLabel('SSH private key',{exact:true}).fill('/synthetic/reselected-key');await expect(page.locator('.ssh-fingerprint')).toContainText('SHA256:synthetic');await expect(page.getByLabel('SSH private key',{exact:true})).toHaveValue('/synthetic/reselected-key');
+});

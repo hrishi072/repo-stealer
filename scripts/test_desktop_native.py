@@ -113,6 +113,19 @@ def desktop_workflow(args, agent):
                 return element.get_attribute("value")==str(value)
             wait.until(replace, message="Native input did not retain requested value: "+label)
 
+        def select_value(label, value):
+            # Like fill(), change the DOM control through its native setter
+            # and real React change handler. WebKit option-click selection can
+            # retain its selected-option state after a controlled form reset.
+            def replace(d):
+                element=d.find_element(By.CSS_SELECTOR,f'select[aria-label="{label}"]')
+                d.execute_script("""
+                    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(arguments[0],arguments[1]);
+                    arguments[0].dispatchEvent(new Event('change',{bubbles:true}));
+                """,element,value)
+                return element.get_attribute("value")==value
+            wait.until(replace,message="Native select did not retain requested value: "+label)
+
         def status():
             return driver.execute_async_script("const done=arguments[0]; window.__TAURI_INTERNALS__.invoke('get_status').then(done).catch(e=>done({error:String(e)}));")
 
@@ -455,7 +468,7 @@ def desktop_workflow(args, agent):
             navigate("Transfers")
             from selenium.webdriver.support.ui import Select
             for name in ("synthetic-bulk-first","synthetic-bulk-second"):
-                Select(driver.find_element(By.CSS_SELECTOR,'select[aria-label="Source connection"]')).select_by_value("local")
+                select_value("Source connection","local")
                 fill("Source folder",source);fill("New snapshot name",name)
                 click("Add to refresh list")
                 wait.until(lambda d:d.find_element(By.CSS_SELECTOR,'select[aria-label="Source connection"]').get_attribute("value")=="https")
@@ -472,7 +485,7 @@ def desktop_workflow(args, agent):
                 target.provider="gitlab";target.prefix="/platform"
                 navigate("Migration plans")
                 driver.find_element(By.CSS_SELECTOR,'input[aria-label="Capture current source before comparing"]').click()
-                Select(driver.find_element(By.CSS_SELECTOR,'select[aria-label="Source connection"]')).select_by_value("local")
+                select_value("Source connection","local")
                 fill("Source folder",source);fill("New snapshot name","synthetic-fresh-comparison")
                 Select(driver.find_element(By.CSS_SELECTOR,'select[aria-label="Destination provider"]')).select_by_value("gitlab")
                 driver.find_element(By.CSS_SELECTOR,'input[aria-label="Self-hosted instance"]').click()
@@ -485,7 +498,7 @@ def desktop_workflow(args, agent):
             with CreationFixture(root/"fresh-migration-provider") as target:
                 navigate("New migrations")
                 driver.find_element(By.CSS_SELECTOR,'input[aria-label="Refresh from source before preparing migration"]').click()
-                Select(driver.find_element(By.CSS_SELECTOR,'select[aria-label="Source connection"]')).select_by_value("local")
+                select_value("Source connection","local")
                 fill("Source folder",source);fill("New snapshot name","synthetic-before-migration")
                 fill("New migration instance",target.instance);fill("New migration repository",target.project)
                 fill("New migration token",TOKEN);fill("New migration username",USERNAME);fill("New migration CA",target.certificate)
