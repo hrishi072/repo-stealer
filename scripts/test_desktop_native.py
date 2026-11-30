@@ -635,7 +635,7 @@ def desktop_workflow(args, agent):
             assert not driver.find_elements(By.XPATH,"//button[normalize-space(.)='Run reviewed captures']")
             assert not status()["busy"] and status()["jobs"][0]["id"]==restore_job,"Recovery scheduled a capture"
             click("Requeue unfinished with new names")
-            wait.until(lambda d:len(d.find_elements(By.CSS_SELECTOR,'.durable-refresh>.panel:first-child .batch-row'))==2)
+            wait.until(lambda d:len(d.find_elements(By.CSS_SELECTOR,'.durable-refresh>section.panel:first-of-type .batch-row'))==2)
             assert status()["jobs"][0]["id"]==restore_job,"Drafting a retry scheduled work"
             click("Lock vault");wait.until(lambda _:status()["vault"] is None)
             assert "Golden GitLab connection" not in driver.find_element(By.TAG_NAME,"body").get_attribute("textContent")
