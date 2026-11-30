@@ -89,6 +89,8 @@ jobs:
           sudo apt-get update && sudo apt-get install -y udisks2 cryptsetup e2fsprogs
           sudo systemctl start udisks2
           python scripts/test_protected_storage.py
+      - name: Real low-space and permission/lock publication failures
+        run: python scripts/test_storage_limits.py ${{ matrix.binary }}
       - name: Native CLI, crash and portability fixture
         run: python scripts/test_cli.py ${{ matrix.binary }} --fixture-out fixture/portable.rsbackup
       - name: Read the committed format fixture
@@ -100,6 +102,8 @@ jobs:
           python scripts/ci_workspace.py create
       - name: Full-history Git on verified encrypted storage
         run: python scripts/test_git.py ${{ matrix.binary }} --fixture-out fixture/git-portable.rsbackup
+      - name: Native readiness, Unicode paths and access failures
+        run: python scripts/test_readiness.py ${{ matrix.binary }}
       - name: Read-only provider discovery and hostile pagination
         run: python scripts/test_discovery.py ${{ matrix.binary }}
       - name: Encrypted profiles and durable refresh queues
@@ -243,6 +247,12 @@ jobs:
       - if: runner.os == 'Linux'
         name: Install desktop DEB and launch AppImage
         run: xvfb-run -a dbus-run-session -- python scripts/test_desktop_packages.py
+      - if: runner.os == 'Linux'
+        name: Install and drive Fedora desktop RPM
+        run: python scripts/test_desktop_rpm.py --distro fedora --driver "$HOME/.cargo/bin/tauri-driver"
+      - if: runner.os == 'Linux'
+        name: Install and drive openSUSE desktop RPM
+        run: python scripts/test_desktop_rpm.py --distro opensuse --driver "$HOME/.cargo/bin/tauri-driver"
       - if: runner.os == 'Windows'
         name: Install and launch Windows desktop
         run: python scripts/test_desktop_packages.py

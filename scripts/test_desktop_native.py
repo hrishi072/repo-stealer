@@ -34,7 +34,7 @@ class Options(ArgOptions):
 
 def native_driver():
     if os.name != "nt":
-        return shutil.which("WebKitWebDriver")
+        return os.environ.get("RS_WEBKIT_DRIVER") or shutil.which("WebKitWebDriver")
     for path in [os.environ.get("RS_EDGE_DRIVER"), shutil.which("msedgedriver"),
                  str(pathlib.Path(os.environ.get("EDGEWEBDRIVER", "C:/SeleniumWebDrivers/EdgeDriver")) / "msedgedriver.exe"),
                  "C:/WebDrivers/Edge/msedgedriver.exe"]:
@@ -162,7 +162,20 @@ def desktop_workflow(args, agent):
         click("Dark theme")
         if args.smoke:
             assert status()["vault"] is None
-            print("Installed native desktop launched with real IPC and a locked vault.")
+            navigate("Settings");click("Check readiness");result=completed()
+            assert result["readiness"]["schema"]==1
+            assert any(row["code"]=="git_supported" for row in result["readiness"]["checks"]),result["readiness"]
+            assert not result["readiness"]["captureReady"]
+            with tempfile.TemporaryDirectory(prefix="rs-installed-vault-") as temporary:
+                location=pathlib.Path(temporary);password="synthetic installed desktop passphrase"
+                navigate("Overview");click("Create new vault")
+                fill("Vault location",location/"vault");fill("Vault passphrase",password);fill("Confirm passphrase",password);click("Create vault");completed()
+                navigate("Backups");click("Create backup");fill("Backup destination",location/"portable.rsbackup");submit_modal();completed()
+                click("Lock vault");wait.until(lambda _:status()["vault"] is None)
+                click("Restore backup");fill("Encrypted backup",location/"portable.rsbackup");fill("New vault location",location/"restored");fill("Original vault passphrase",password);click("Restore vault");restored=completed()
+                assert restored["vault"]["itemCount"]==0
+                click("Lock vault");wait.until(lambda _:status()["vault"] is None)
+            print("Installed native desktop readiness, encrypted vault/backup/recovery, themes and lock passed.")
             return
         parent = pathlib.Path(os.environ.get("RS_ENCRYPTED_PARENT", tempfile.gettempdir()))
         with tempfile.TemporaryDirectory(prefix="rs-native-ui-") as temporary, tempfile.TemporaryDirectory(prefix="rs-native-encrypted-", dir=parent) as encrypted:
@@ -188,6 +201,10 @@ def desktop_workflow(args, agent):
             else:
                 click("Use an existing encrypted folder");click("Create workspace")
                 fill("Encrypted workspace", work);click("Verify workspace");completed()
+            navigate("Settings");click("Check readiness");readiness_result=completed()["readiness"]
+            assert readiness_result["captureReady"] and readiness_result["availableBytes"]>0,readiness_result
+            assert str(work) not in json.dumps(readiness_result)
+            navigate("Overview")
             click("Capture repository"); fill("Snapshot name", "synthetic-desktop-history"); fill("Local repository", source)
             driver.find_element(By.CSS_SELECTOR,'input[aria-label="Include Git LFS payloads"]').click()
             # The background page action is obscured; select the dialog submit.

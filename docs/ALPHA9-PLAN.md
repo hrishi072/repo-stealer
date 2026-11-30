@@ -81,3 +81,7 @@ Start with slice 1 (record-aware library/pickers), then profiles and discovery, 
 ## Read-only discovery increment (accepted)
 
 [Provider discovery](DISCOVERY.md) implements reviewed pages and current-page filtering for GitHub/GHES and GitLab/cloud/self-hosted profiles, stable IDs and safe clone coordinates, fixed issue codes, strict bounded pagination and selected rows into durable drafts. Results and API credentials stay transient. Manual source entry remains. CLI and desktop use the same service. [Full Linux/Windows acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46488298667) passed on signed `d1ff0051f34fe232140ecc63ffd0a5d534beab43`. This covers a bounded slice-3 workflow; account-wide search and installation-token enumeration remain outside this increment. Remaining readiness/platform gates and the full batch release hold stay open.
+
+## Readiness/platform increment (acceptance pending)
+
+[Explicit diagnostics and hardening](READINESS-AND-HARDENING.md) adds shared CLI/desktop checks and native Unicode/access/disk-full cases, plus actual installed RPM webview acceptance on Fedora/openSUSE. All native/RPM gates must pass and the complete checklist must be audited before alpha.9 release. Implementation alone does not close the gate.

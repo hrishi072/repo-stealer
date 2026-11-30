@@ -2,6 +2,14 @@
 
 Sections are chronological milestone records, newest first; earlier pending statements describe their historical stage.
 
+## 2026-12-01 — readiness and platform hardening in progress
+
+**Direction:** Add explicit readiness diagnostics and platform hardening, including actual Fedora/openSUSE RPM desktop tests. Keep Linux/Windows, docs and signed pushes; hold alpha.9 until the full batch is ready.
+
+**Implementation:** Shared Git/OpenSSH/agent/workspace/free-space diagnostics, CLI `readiness`, Settings panel and cancellable engine action. Sanitized bounded metadata probes reuse process-tree ownership; agent stdout is discarded and reports omit paths/fingerprints. No new dependencies/formats or service setup. New real limited-volume ENOSPC/permission/lock and Unicode Git fixtures; enhanced installed-package smoke; new Fedora 43/Leap 16 RPM container harness. Desktop packages declare Git minimum. See [behavior and pending gates](docs/READINESS-AND-HARDENING.md).
+
+**Validation:** All 57 local Rust tests (one privileged exclusion), 47 browser regressions, frontend compilation, Clippy, formatting and fixture syntax checks passed locally. Full checks and native/RPM acceptance remain pending. RPM test-package names/container setup are still being verified against official repositories; local optional-codec DNS and slow metadata fetches are not application test results. Local Docker is available; only task-owned test containers/images are touched. Continue until the real RPM launches and Linux/Windows acceptance pass, then audit the remaining full-batch release gates before any tag/publication.
+
 ## 2026-11-30 — bounded read-only discovery accepted
 
 **Direction:** Continue alpha.9 with the next agreed slice, read-only GitHub/GitLab discovery, preserving Linux/Windows, signed commits/docs and the full-batch release hold.

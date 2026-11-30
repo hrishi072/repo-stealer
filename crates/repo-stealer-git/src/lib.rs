@@ -27,3 +27,6 @@ pub use ssh::{inspect_ssh_host, SshHostKey, SshIdentity, SshUrl};
 
 #[cfg(windows)]
 mod ssh_windows;
+
+mod readiness;
+pub use readiness::{readiness, Readiness, ReadinessCheck};

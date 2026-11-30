@@ -122,23 +122,7 @@ impl Runner {
             })
             .stdout(stdout.reopen()?)
             .stderr(stderr.reopen()?);
-        let mut wrapped = CommandWrap::from(command);
-        #[cfg(unix)]
-        wrapped.wrap(process_wrap::std::ProcessGroup::leader());
-        #[cfg(windows)]
-        {
-            // Preserve job-object process-tree cancellation without flashing
-            // a console for each Git subprocess in the desktop application.
-            let mut flags = process_wrap::std::CreationFlags(Default::default());
-            flags.0 .0 = 0x08000000; // Windows CREATE_NO_WINDOW
-            wrapped.wrap(flags).wrap(process_wrap::std::JobObject);
-        }
-        let mut child = ManagedChild(
-            wrapped
-                .spawn()
-                .context("cannot start trusted Git executable")?,
-            false,
-        );
+        let mut child = spawn_managed(command)?;
         let started = Instant::now();
         loop {
             self.options.check()?;
@@ -358,7 +342,7 @@ fn ssh_failure_hint(bytes: &[u8]) -> &'static str {
     "ssh_command_failed"
 }
 
-fn supported_version(text: &str) -> bool {
+pub(crate) fn supported_version(text: &str) -> bool {
     let Some(raw) = text.strip_prefix("git version ") else {
         return false;
     };
@@ -372,6 +356,72 @@ fn supported_version(text: &str) -> bool {
     }
 }
 
+fn spawn_managed(command: Command) -> Result<ManagedChild> {
+    let mut wrapped = CommandWrap::from(command);
+    #[cfg(unix)]
+    wrapped.wrap(process_wrap::std::ProcessGroup::leader());
+    #[cfg(windows)]
+    {
+        let mut flags = process_wrap::std::CreationFlags(Default::default());
+        flags.0 .0 = 0x08000000;
+        wrapped.wrap(flags).wrap(process_wrap::std::JobObject);
+    }
+    Ok(ManagedChild(
+        wrapped.spawn().context("cannot start trusted executable")?,
+        false,
+    ))
+}
+/// Only constant metadata arguments are accepted by the readiness caller. The
+/// private temporary output contains version/help text, never repository data.
+/// Agent identity output is directed to the null device instead.
+pub(crate) fn metadata_probe(
+    mut command: Command,
+    options: &Options,
+    capture_output: bool,
+) -> Result<(Option<i32>, zeroize::Zeroizing<Vec<u8>>)> {
+    options.check()?;
+    let output = if capture_output {
+        Some(tempfile::NamedTempFile::new()?)
+    } else {
+        None
+    };
+    command.stdin(Stdio::null());
+    if let Some(output) = &output {
+        command.stdout(output.reopen()?).stderr(output.reopen()?);
+    } else {
+        command.stdout(Stdio::null()).stderr(Stdio::null());
+    }
+    let mut child = spawn_managed(command)?;
+    let started = Instant::now();
+    loop {
+        options.check()?;
+        ensure!(
+            started.elapsed() < Duration::from_secs(5),
+            "Metadata probe timed out"
+        );
+        ensure!(
+            output
+                .as_ref()
+                .map(|f| f.as_file().metadata().map(|m| m.len()))
+                .transpose()?
+                .unwrap_or(0)
+                <= 4096,
+            "Metadata probe exceeds limit"
+        );
+        if let Some(status) = child.0.try_wait()? {
+            child.1 = true;
+            let mut bytes = zeroize::Zeroizing::new(Vec::new());
+            if let Some(output) = &output {
+                File::open(output.path())?
+                    .take(4097)
+                    .read_to_end(&mut bytes)?;
+            }
+            ensure!(bytes.len() <= 4096, "Metadata probe exceeds limit");
+            return Ok((status.code(), bytes));
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+}
 struct ManagedChild(Box<dyn ChildWrapper>, bool);
 impl Drop for ManagedChild {
     fn drop(&mut self) {
@@ -461,6 +511,40 @@ fn sync_file(_: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn cancelled_metadata_probe_reaps_its_child() {
+        let root = tempfile::tempdir().unwrap();
+        let pid_file = root.path().join("probe.pid");
+        let options = Options::default();
+        let flag = options.cancelled.clone();
+        let path = pid_file.clone();
+        let cancel = std::thread::spawn(move || {
+            for _ in 0..100 {
+                if path.exists() {
+                    flag.store(true, Ordering::Relaxed);
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            panic!("probe did not start");
+        });
+        let mut command = Command::new("sh");
+        command
+            .args(["-c", "echo $$ > \"$1\"; sleep 30", "probe"])
+            .arg(&pid_file);
+        assert!(metadata_probe(command, &options, true).is_err());
+        cancel.join().unwrap();
+        let pid: i32 = fs::read_to_string(pid_file)
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
+        assert!(
+            !Path::new(&format!("/proc/{pid}")).exists(),
+            "Cancelled metadata child was not reaped"
+        );
+    }
     #[test]
     fn runtime_environment_is_explicit_and_supports_native_openssh() {
         let mut command = Command::new("unused");

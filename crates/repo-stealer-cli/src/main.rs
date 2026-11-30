@@ -2,6 +2,7 @@ use repo_stealer_core::{compare, RefChange, RefSnapshot};
 use std::{env, fs::File, io::Read, process::ExitCode};
 mod git;
 mod migration;
+mod readiness;
 mod vault;
 mod workflows;
 
@@ -22,6 +23,9 @@ fn read_snapshot(path: &std::ffi::OsStr) -> Result<RefSnapshot, String> {
 
 fn run() -> Result<(), String> {
     let args: Vec<_> = env::args_os().skip(1).collect();
+    if args.first().is_some_and(|a| a == "readiness") {
+        return readiness::run(&args[1..]);
+    }
     if args.first().is_some_and(|a| a == "workflows") {
         return workflows::run(&args[1..]);
     }
@@ -43,11 +47,12 @@ fn run() -> Result<(), String> {
     }
     if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
         println!(
-            "{}\n\n{}\n\n{}\n\n{}",
+            "{}\n\n{}\n\n{}\n\n{}\n\n{}",
             vault::HELP,
             git::HELP,
             migration::HELP,
-            workflows::HELP
+            workflows::HELP,
+            readiness::HELP
         );
         return Ok(());
     }

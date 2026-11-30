@@ -41,6 +41,7 @@ impl<'de> Deserialize<'de> for Passphrase {
     deny_unknown_fields
 )]
 pub enum Action {
+    CheckReadiness,
     Workflow {
         request: repo_stealer_workflows::Request,
     },
@@ -144,6 +145,7 @@ pub enum Action {
 impl Action {
     fn label(&self) -> &'static str {
         match self {
+            Self::CheckReadiness => "Check local readiness",
             Self::Workflow { request } => request.label(),
             Self::InspectRecordTypes => "Inspect encrypted record types",
             Self::CreateVault { .. } => "Create encrypted vault",
@@ -173,7 +175,8 @@ impl Action {
         }
         matches!(
             self,
-            Self::InspectRecordTypes
+            Self::CheckReadiness
+                | Self::InspectRecordTypes
                 | Self::CaptureLocal { .. }
                 | Self::CaptureRemote { .. }
                 | Self::CaptureSsh { .. }
@@ -297,6 +300,7 @@ pub struct Status {
     pub remote_capture: bool,
     pub workflow: Option<repo_stealer_workflows::View>,
     pub discovery: Option<repo_stealer_workflows::Discovery>,
+    pub readiness: Option<repo_stealer_git::Readiness>,
     pub plan: Option<repo_stealer_migration::Summary>,
     pub new_migration: Option<repo_stealer_migration::NewPlan>,
     pub migration_result: Option<repo_stealer_migration::ExecutionReport>,
@@ -314,6 +318,7 @@ struct Inner {
     queue_control: Option<Arc<repo_stealer_workflows::Control>>,
     workflow: Option<repo_stealer_workflows::View>,
     discovery: Option<repo_stealer_workflows::Discovery>,
+    readiness: Option<repo_stealer_git::Readiness>,
     plan: Option<repo_stealer_migration::Plan>,
     new_migration: Option<repo_stealer_migration::NewPlan>,
     migration_result: Option<repo_stealer_migration::ExecutionReport>,
@@ -342,6 +347,7 @@ impl Engine {
                 queue_control: None,
                 workflow: None,
                 discovery: None,
+                readiness: None,
                 plan: None,
                 new_migration: None,
                 migration_result: None,
@@ -364,6 +370,7 @@ impl Engine {
             remote_capture: true,
             workflow: inner.workflow.clone(),
             discovery: inner.discovery.clone(),
+            readiness: inner.readiness.clone(),
             plan: inner.plan.as_ref().map(|p| p.summary.clone()),
             new_migration: inner.new_migration.clone(),
             migration_result: inner.migration_result.clone(),
@@ -386,6 +393,7 @@ impl Engine {
         inner.summary = None;
         inner.workflow = None;
         inner.discovery = None;
+        inner.readiness = None;
         // The generic activity trail can remain visible while locked, but
         // origin URLs and inventory are decrypted snapshot metadata.
         for job in &mut inner.jobs {
@@ -586,6 +594,7 @@ impl Engine {
         ) {
             inner.migration_history = None;
         }
+        inner.readiness = None;
         let running_queue = matches!(&action, Action::Workflow { request } if request.running());
         let queue_control = Arc::new(repo_stealer_workflows::Control::default());
         inner.queue_control = if running_queue {
@@ -689,6 +698,7 @@ impl Engine {
                     _ => None,
                 };
                 let result = result.and_then(|outcome| match outcome {
+                    Outcome::Readiness(report)=>{inner.readiness=Some(*report);Ok(None)},
                     Outcome::Discovery(page)=>{let valid=page.result.issue.is_none();inner.discovery=Some(*page);if valid {Ok(None)}else{Err("Discovery incomplete. Review the issue and retry explicitly.".into())}},
                     Outcome::Workflow(view)=>{inner.workflow=Some(*view);Ok(None)},
                     Outcome::History(record) => {inner.migration_history = Some(*record); Ok(None)},
@@ -772,6 +782,7 @@ pub struct PlanPage {
     pub total: usize,
 }
 enum Outcome {
+    Readiness(Box<repo_stealer_git::Readiness>),
     Discovery(Box<repo_stealer_workflows::Discovery>),
     Workflow(Box<repo_stealer_workflows::View>),
     History(Box<repo_stealer_migration::MigrationHistory>),
@@ -793,6 +804,12 @@ fn perform(
 ) -> Result<Outcome, String> {
     let result = || -> Result<Outcome, Box<dyn std::error::Error + Send + Sync>> {
         match action {
+            Action::CheckReadiness => {
+                return Ok(Outcome::Readiness(Box::new(repo_stealer_git::readiness(
+                    workspace.as_ref().map(|w| Path::new(&w.path)),
+                    options,
+                )?)));
+            }
             Action::Workflow { request } => {
                 use repo_stealer_workflows::{create_queue, remove_profile, save_profile, Request};
                 let vault = vault.as_mut().ok_or("Unlock a vault first")?;

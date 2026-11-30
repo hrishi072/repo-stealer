@@ -5,12 +5,14 @@ export type Item = {name:string;size:number;sha256:string;kind:RecordKind;migrat
 export type CaptureProvenance = { lfs?: {objects:number;bytes:number}|null; url: string; advertisedRefCount: number; headAdvertised: boolean; inventory: { headSubmodules: number; headLfsPointers: number; smallBlobsScanned: number; smallBlobsTotal: number; lfsScanComplete: boolean } };
 export type Job = { id: number; label: string; state: 'running'|'completed'|'failed'|'cancelled'|'paused'; phase: string; startedAt: number; finishedAt: number|null; error: string|null; cancellable: boolean; result?: CaptureProvenance|null };
 export type Status = {
+  readiness?: import('./Readiness').ReadinessReport|null;
   discovery?: import('./DiscoveryBrowser').Discovery|null;
   workflow?: import('./Workflows').WorkflowView|null;
   version: string; platform: string; vault: { path: string; itemCount: number; totalBytes: number; recordIndexSaved?: boolean }|null;
   workspace: { path: string; encryption: string; container?:string|null }|null; busy: boolean; jobs: Job[]; remoteCapture: boolean; plan?: PlanSummary|null; newMigration?: NewMigration|null; migrationResult?: MigrationResult|null; migrationHistory?: MigrationHistory|null;
 };
 export type Action =
+  |{kind:'check_readiness'}
   |{kind:'workflow';request:import('./Workflows').WorkflowRequest}
   | {kind:'inspect_record_types'}
   | { kind: 'create_vault'|'unlock_vault'; path: string; passphrase: string }

@@ -32,7 +32,7 @@ def copy_contents(path):
     shutil.copytree(ROOT / "docs", path / "docs")
     (path / "BUILD-INFO.txt").write_text(
         f"Repo Stealer CLI {VERSION}\nCommit: {os.environ.get('GITHUB_SHA', 'local')}\n"
-        "Experimental encrypted storage/backup and local Git snapshot CLI. Git 2.48+ and a verified encrypted workspace are required for Git commands. No provider migration yet. This asset is the CLI; desktop installers are separate.\n"
+        "Encrypted storage, same-key backups, full-history Git/LFS capture, profiles, read-only discovery, durable queues, guarded new-private migration and readiness diagnostics. Git 2.48+ and verified encrypted working storage are required for Git commands. Existing-destination writes and SSH LFS remain unsupported. This asset is the CLI; desktop installers are separate.\n"
         "Source license: LicenseRef-Proprietary. No open-source grant.\n", encoding="utf-8")
 
 

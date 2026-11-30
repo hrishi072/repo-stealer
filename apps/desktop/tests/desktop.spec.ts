@@ -27,9 +27,11 @@ async function mockDesktop(page: Page, unlocked = false, workspace = false, plan
         return {items:found.slice(offset,offset+limit),total:found.length};
       }
       if (command === 'get_plan_rows') { const {offset,limit}=args as {offset:number;limit:number}; return {total:41,rows:Array.from({length:Math.min(limit,41-offset)},(_,n)=>({name:`refs/heads/branch-${offset+n}`,sourceOid:'c'.repeat(40),destinationOid:null,change:'create_candidate'}))}; }
-      if (command === 'lock_vault') { state.vault = null; state.plan = null; state.newMigration=null;state.migrationResult=null;state.migrationHistory=null;state.workflow=null;state.discovery=null; return; }
+      if (command === 'lock_vault') { state.vault = null; state.plan = null; state.newMigration=null;state.migrationResult=null;state.migrationHistory=null;state.workflow=null;state.discovery=null;state.readiness=null; return; }
       if (command === 'start_job') {
         const {action}=args as {action:{kind:string;planId:string;name:string;repository:string;provider:string;instance:string;request?:WorkflowRequest}};
+        if(action.kind!=='check_readiness')state.readiness=null;
+        if(action.kind==='check_readiness')state.readiness={schema:1,captureReady:!!state.workspace,availableBytes:state.workspace?1024**3:null,checks:[{id:'git',state:'ready',code:'git_supported',message:'Git 2.48 or newer is available.'},{id:'workspace',state:state.workspace?'ready':'warning',code:state.workspace?'workspace_verified':'workspace_not_selected',message:state.workspace?'Working storage verified.':'Select encrypted working storage.'}]};
         if(action.kind==='workflow'&&action.request){
           const request=action.request,id=++nextJob;
           const view=(data:WorkflowView['record']['data'],old?:WorkflowView):WorkflowView=>{const logical=old?.reference.id??(++nextWorkflow).toString(16).padStart(32,'0'),revision=old?old.reference.revision+1:0;return{reference:{id:logical,revision,sha256:(revision+1).toString(16).padStart(64,'a')},record:{schema:1,id:logical,revision,previousSha256:old?.reference.sha256??null,data}};};
@@ -671,4 +673,9 @@ test('discovery rate limits preserve selections and never auto retry',async({pag
 test('changed repository identity across discovery pages blocks draft import',async({page})=>{
  await mockDesktop(page,true,true);await seedConnection(page);await page.addInitScript(()=>{const internal=(window as unknown as {__TAURI_INTERNALS__:{invoke:(c:string,a:unknown)=>Promise<unknown>}}).__TAURI_INTERNALS__,invoke=internal.invoke;internal.invoke=async(c,a)=>{const value=await invoke(c,a);if(c==='get_status'){const state=value as Status;if(state.discovery?.result.page===2)state.discovery.result.repositories[0].id='1';}return value;};});
  await page.goto('/');await navigate(page,'Transfers');await page.getByText('Find repositories on a saved connection',{exact:true}).click();const browser=page.getByRole('region',{name:'Provider repository discovery'});await browser.getByLabel('Discovery connection',{exact:true}).selectOption('f'.repeat(32));await browser.getByLabel('Discovery API token',{exact:true}).fill('synthetic-api-secret');await browser.getByRole('button',{name:'Read first page',exact:true}).click();await browser.getByLabel('Select repository fixture/discovered-1',{exact:true}).check();await browser.getByLabel('Discovery API token',{exact:true}).fill('synthetic-api-secret');await browser.getByRole('button',{name:'Read next page',exact:true}).click();await expect(browser.getByRole('alert')).toContainText('identity changed');await expect(browser.getByRole('button',{name:'Add selected to refresh draft',exact:true})).toBeDisabled();
+});
+
+
+test('readiness is explicit, works while locked and clears on lock or another operation',async({page})=>{
+ await mockDesktop(page,true,true);await page.goto('/');await navigate(page,'Settings');const panel=page.getByRole('region',{name:'Local readiness diagnostics'});await panel.getByRole('button',{name:'Check readiness',exact:true}).click();await expect(panel).toContainText('Local/HTTPS capture prerequisites passed');expect((await actions(page))[0]).toEqual({kind:'check_readiness'});await page.getByRole('button',{name:'Lock vault',exact:true}).click();await expect(panel).not.toContainText('prerequisites passed');await panel.getByRole('button',{name:'Check readiness',exact:true}).click();await expect(panel).toContainText('Local/HTTPS capture prerequisites passed');expect(await page.evaluate(()=>localStorage.length+sessionStorage.length)).toBe(0);
 });
