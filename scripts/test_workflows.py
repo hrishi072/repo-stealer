@@ -102,7 +102,7 @@ def main():
                 # A changed profile rejects its pending queue before traffic.
                 d=draft('must-not-contact',host.url,'https',p['reference']);q=apply(binary,vault,{'kind':'create_queue','label':'Stale profile','items':[d],'retryOf':None})
                 apply(binary,vault,{'kind':'save_profile','id':p['reference']['id'],'expectedRevision':0,'label':'New source revision','provider':'gitlab','instance':host.url.removesuffix('/project.git')})
-                inputs=run_inputs(q);inputs[0].update(username=USERNAME,token=TOKEN,caFile=str(host.certificate));before=len(host.rpc_bodies);apply(binary,vault,{'kind':'run_queue','reference':q['reference'],'inputs':inputs},work,ok=False);assert len(host.rpc_bodies)==before
+                inputs=run_inputs(q);inputs[0].update(username=USERNAME,token=TOKEN,caFile=str(host.certificate));before=len(host.requests);apply(binary,vault,{'kind':'run_queue','reference':q['reference'],'inputs':inputs},work,ok=False);assert len(host.requests)==before
             interrupted(binary,vault,root)
             for file in (vault/'data').rglob('*'):
                 if file.is_file():assert TOKEN.encode() not in file.read_bytes() and b'synthetic cloud connection' not in file.read_bytes()
