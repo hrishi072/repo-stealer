@@ -568,3 +568,27 @@ test('failed source refresh cannot prepare a migration and remains bound to its 
  const expected=await page.evaluate(()=>(window as unknown as {__desktopTestCalls:{command:string;args:{expectedVault?:string}}[]}).__desktopTestCalls.find(c=>c.command==='start_job')?.args.expectedVault);expect(expected).toBe('/synthetic/vault');
  await expect(page.getByLabel('New migration token',{exact:true})).toHaveValue('');
 });
+
+test('archive search cannot act on stale rows while a replacement query is pending',async({page})=>{
+ await mockDesktop(page,true,true,false,false,'linux',[
+  {name:'old-snapshot',size:1,sha256:'a'.repeat(64),kind:'git_snapshot',migrationId:null},
+  {name:'new-snapshot',size:1,sha256:'b'.repeat(64),kind:'git_snapshot',migrationId:null},
+ ]);
+ await page.addInitScript(()=>{const internal=(window as unknown as {__TAURI_INTERNALS__:{invoke:(command:string,args:{query?:string})=>Promise<unknown>}}).__TAURI_INTERNALS__;const invoke=internal.invoke;internal.invoke=async(command,args)=>{if(command==='get_items'&&args.query==='new')await new Promise(resolve=>setTimeout(resolve,1500));return invoke(command,args);};});
+ await page.goto('/');await navigate(page,'Repositories');
+ await page.getByLabel('Search repository library').fill('old');await expect(page.getByRole('article')).toHaveCount(1);await expect(page.getByRole('article')).toContainText('old-snapshot');
+ await page.getByLabel('Search repository library').fill('new');
+ await expect(page.getByRole('article').filter({hasText:'old-snapshot'})).toHaveCount(0,{timeout:100});
+ await expect(page.getByRole('article')).toContainText('new-snapshot');
+});
+
+
+test('snapshot suggestions hide old candidates immediately when a query changes',async({page})=>{
+ await mockDesktop(page,true,true,false,false,'linux',[
+ {name:'old-snapshot',size:1,sha256:'a'.repeat(64),kind:'git_snapshot',migrationId:null},
+ {name:'new-snapshot',size:1,sha256:'b'.repeat(64),kind:'git_snapshot',migrationId:null}]);
+ await page.addInitScript(()=>{const internal=(window as unknown as {__TAURI_INTERNALS__:{invoke:(command:string,args:{query?:string})=>Promise<unknown>}}).__TAURI_INTERNALS__;const invoke=internal.invoke;internal.invoke=async(command,args)=>{if(command==='get_items'&&args.query==='new')await new Promise(resolve=>setTimeout(resolve,1500));return invoke(command,args);};});
+ await page.goto('/');await navigate(page,'New migrations');await page.getByLabel('New migration source',{exact:true}).fill('old');
+ const suggestions=page.getByLabel('Saved snapshot suggestions',{exact:true});await expect(suggestions.getByRole('button',{name:'old-snapshot',exact:false})).toBeVisible();
+ await page.getByLabel('New migration source',{exact:true}).fill('new');await expect(suggestions.getByRole('button',{name:'old-snapshot',exact:false})).toHaveCount(0,{timeout:100});await expect(suggestions.getByRole('button',{name:'new-snapshot',exact:false})).toBeVisible();
+});

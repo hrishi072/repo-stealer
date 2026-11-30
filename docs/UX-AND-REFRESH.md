@@ -42,6 +42,8 @@ Multi-step dispatch supplies the expected vault path. The Rust engine checks it 
 
 ## Verification and preview
 
+Archive searches and snapshot suggestions hide previous results immediately when the query, page, vault or relevant job state changes; old rows cannot be acted on during a pending replacement request. Archive load failures show an explicit retry.
+
 Browser regressions cover navigation, all three themes, short/narrow windows, token separation, sequential refresh success/failure/stop, source-before-plan ordering, failed-refresh suppression, per-row migration review/results and lock privacy. Native fixtures exercise themes, refreshed source commits, bulk captures and full-history restore, fresh-source GitLab comparison and fresh-source migration preparation on both webviews. Native acceptance of this increment is pending CI.
 
 Browser-only home previews (no local operations): [light](screenshots/desktop-home-alpha9-light.png), [dark](screenshots/desktop-home-alpha9-dark.png), [AMOLED](screenshots/desktop-home-alpha9-amoled.png).

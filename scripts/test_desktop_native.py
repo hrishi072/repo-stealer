@@ -458,13 +458,16 @@ def desktop_workflow(args, agent):
                 Select(driver.find_element(By.CSS_SELECTOR,'select[aria-label="Source connection"]')).select_by_value("local")
                 fill("Source folder",source);fill("New snapshot name",name)
                 click("Add to refresh list")
+                wait.until(lambda d:d.find_element(By.CSS_SELECTOR,'select[aria-label="Source connection"]').get_attribute("value")=="https")
+                wait.until(lambda d:any(e.text==name for e in d.find_elements(By.CSS_SELECTOR,'.batch-row strong')))
             click("Run reviewed captures")
             wait.until(lambda d:len([e for e in d.find_elements(By.CSS_SELECTOR,'.batch-row .badge') if e.text=="Captured"])==2)
             completed()
             navigate("Repositories");fill("Search repository library","synthetic-bulk-first")
-            wait.until(lambda d:len(d.find_elements(By.CSS_SELECTOR,'.repository-card'))==1)
+            wait.until(lambda d:any(e.text=="synthetic-bulk-first" for e in d.find_elements(By.CSS_SELECTOR,'.repository-card h3')))
             click("Restore");fill("New bare repository",work/"bulk-latest.git");click("Restore repository");completed()
-            assert inventory(source)==inventory(work/"bulk-latest.git")
+            original_inventory=inventory(source);refreshed_inventory=inventory(work/"bulk-latest.git")
+            assert original_inventory==refreshed_inventory,{"source":original_inventory,"restored":refreshed_inventory}
             with ProviderFixture(root/"fresh-compare-provider") as target:
                 target.provider="gitlab";target.prefix="/platform"
                 navigate("Migration plans")
