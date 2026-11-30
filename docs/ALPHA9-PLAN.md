@@ -1,6 +1,6 @@
 # Alpha.9 proposal: bulk capture and workflow reliability
 
-Status: batch in progress. Slice 1 is implemented and passed native Linux/Windows acceptance; profiles/durable queues have passed native Linux/Windows and reciprocal recovery acceptance; bounded discovery is implemented and awaiting native acceptance; remaining readiness/platform gates stay pending. Development version is alpha.9; alpha.8 remains the published release and no alpha.9 tag/installer is published. Implement reviewable slices with signed commits and updated docs, then release only after the full agreed batch is ready and its release gates pass.
+Status: batch in progress. Slice 1 is implemented and passed native Linux/Windows acceptance; profiles/durable queues have passed native Linux/Windows and reciprocal recovery acceptance; bounded discovery has passed native Linux/Windows acceptance; remaining readiness/platform gates stay pending. Development version is alpha.9; alpha.8 remains the published release and no alpha.9 tag/installer is published. Implement reviewable slices with signed commits and updated docs, then release only after the full agreed batch is ready and its release gates pass.
 
 ## 2026-11-30 scope extension
 
@@ -78,6 +78,6 @@ Bulk destination creation/existing-destination writes, organization/group creati
 
 Start with slice 1 (record-aware library/pickers), then profiles and discovery, then queue/results and platform hardening. Keep changes reviewable and tested on both platforms throughout; release the combined batch only when ready.
 
-## Read-only discovery increment (native acceptance pending)
+## Read-only discovery increment (accepted)
 
-[Provider discovery](DISCOVERY.md) implements reviewed pages and current-page filtering for GitHub/GHES and GitLab/cloud/self-hosted profiles, stable IDs and safe clone coordinates, fixed issue codes, strict bounded pagination and selected rows into durable drafts. Results and API credentials stay transient. Manual source entry remains. CLI and desktop use the same service. This covers a bounded slice-3 workflow; account-wide search and installation-token enumeration remain outside this increment. Remaining readiness/platform gates and the full batch release hold stay open.
+[Provider discovery](DISCOVERY.md) implements reviewed pages and current-page filtering for GitHub/GHES and GitLab/cloud/self-hosted profiles, stable IDs and safe clone coordinates, fixed issue codes, strict bounded pagination and selected rows into durable drafts. Results and API credentials stay transient. Manual source entry remains. CLI and desktop use the same service. [Full Linux/Windows acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46488298667) passed on signed `d1ff0051f34fe232140ecc63ffd0a5d534beab43`. This covers a bounded slice-3 workflow; account-wide search and installation-token enumeration remain outside this increment. Remaining readiness/platform gates and the full batch release hold stay open.
