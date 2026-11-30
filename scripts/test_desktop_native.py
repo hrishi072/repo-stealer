@@ -503,7 +503,7 @@ def desktop_workflow(args, agent):
             profile_id=profile_result["workflow"]["reference"]["id"]
             assert profile_result["workflow"]["record"]["data"]["data"]["instance"]=="https://git.example.invalid/platform/"
             navigate("Transfers")
-            wait.until(lambda d:d.find_elements(By.CSS_SELECTOR,'select[aria-label="Saved connection"]'))
+            wait.until(lambda d:d.find_elements(By.CSS_SELECTOR,f'select[aria-label="Saved connection"] option[value="{profile_id}"]'))
             # This picker resets to its placeholder after copying metadata.
             driver.execute_script("""
                 const element=document.querySelector('select[aria-label="Saved connection"]');
