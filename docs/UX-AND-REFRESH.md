@@ -50,4 +50,4 @@ Browser-only home previews (no local operations): [light](screenshots/desktop-ho
 
 Four CI-built test installers are retained locally under ignored `dist-desktop/preview-aac71fa/`, with `BUILD.json` provenance and `SHA256SUMS`. Every file matched the corresponding GitHub asset digest. These are unreleased previews for Linux x86_64 DEB/RPM/AppImage and Windows x86_64 NSIS; alpha.8 remains the published release.
 
-The encrypted profile and durable refresh queue increment supersedes the original session refresh list described by the acceptance run above. Local checks pass; native Linux/Windows acceptance for this increment is pending. Alpha.9 remains unreleased.
+The encrypted profile and durable refresh queue increment supersedes the original session refresh list described by the acceptance run above. The increment passed [Full Linux/Windows acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46475058049) on signed `d65c4af`. Alpha.9 remains unreleased.
