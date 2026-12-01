@@ -109,3 +109,7 @@ Alpha.9 combines the [record-aware library](docs/RECORD-LIBRARY.md), [clean navi
 [Combined native acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46649268471) passed Linux/Windows, actual installed Fedora/openSUSE RPM desktops and reciprocal recovery. Existing destinations remain protected; discovery is reviewed and bounded, refresh creates a new archive and comparisons stay read-only. The [signed-tag workflow](https://github.com/hrishi072/repo-stealer/actions/runs/46653548295) passed publication and cleanup; all ten downloaded package hashes independently matched SHA256SUMS. The [release audit](docs/ALPHA9-RELEASE-AUDIT.md) records scope and verification. Source/tag signing is separate from OS installer signing.
 
 Development work is tracked on the private [delivery board](https://github.com/users/hrishi072/projects/4). See [contributor setup and mandatory pre-push checks](docs/DEVELOPMENT.md).
+
+## Alpha.10 development
+
+The [guarded sync batch](docs/ALPHA10-PLAN.md) starts with an opt-in [read-only ancestry planner](docs/ANCESTRY-PLANNER.md) in Compare and `migration plan --verify-ancestry`. It uses verified full Git graphs in encrypted temporary storage and reports fast-forward/ahead/diverged/unrelated branches without changing either host or publishing vault records. Full native acceptance is pending. Alpha.9 remains the published release; no alpha.10 installers are released until the full batch is ready.

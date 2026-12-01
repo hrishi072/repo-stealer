@@ -8,10 +8,11 @@ import { choosePath, listPlanRows, type Action, type PlanRow, type Status } from
 
 const words = (text: string) => text.replaceAll('_', ' ');
 export function MigrationPlans({ status, onSubmit }: { status: Status; onSubmit: (action: Action) => Promise<void> }) {
+  const [verifyAncestry,setVerifyAncestry]=useState(false);
   const [fresh,setFresh]=useState(false),[source,setSource]=useState(emptySource);
   const controller=useRef<AbortController|null>(null);
   useEffect(()=>()=>controller.current?.abort(),[]);
-  useEffect(()=>{controller.current?.abort();setSource(emptySource());setFresh(false);},[status.vault?.path]);
+  useEffect(()=>{controller.current?.abort();setSource(emptySource());setFresh(false);setVerifyAncestry(false);},[status.vault?.path]);
   const [name, setName] = useState('');
   const [provider, setProvider] = useState<'github'|'gitlab'>('github');
   const [selfHosted, setSelfHosted] = useState(false);
@@ -29,7 +30,7 @@ export function MigrationPlans({ status, onSubmit }: { status: Status; onSubmit:
   const [query, setQuery] = useState('');
   const plan = status.plan;
   const ready = !!status.vault && !!status.workspace && !status.busy && !submitting;
-  const identity = plan ? `${plan.observedAt}:${plan.sourceSha256}:${plan.destinationFingerprint}:${plan.requestedRepository}` : '';
+  const identity = plan ? `${plan.observedAt}:${plan.sourceSha256}:${plan.destinationFingerprint}:${plan.requestedRepository}:${plan.sourceVerification}:${JSON.stringify(plan.counts)}` : '';
   useEffect(() => { setOffset(0); setQuery(''); }, [identity]);
   useEffect(() => {
     setRows([]); setTotal(0);
@@ -46,7 +47,7 @@ export function MigrationPlans({ status, onSubmit }: { status: Status; onSubmit:
     try {
       let snapshot=name;
       if(fresh){if(!status.vault)throw new Error('Unlock a vault first.');const task=new AbortController();controller.current=task;await runAndWait(captureAction(source),status.vault.path,task.signal);snapshot=source.name;setName(snapshot);if(task.signal.aborted)throw new Error('Comparison stopped.');}
-      await onSubmit({ kind: 'prepare_plan', name:snapshot, provider, instance: selfHosted ? instance : null, repository, token: anonymous ? null : token, username: username || null, caFile: caFile || null });
+      await onSubmit({ kind: 'prepare_plan', ...(verifyAncestry?{verifyAncestry:true}:{}), name:snapshot, provider, instance: selfHosted ? instance : null, repository, token: anonymous ? null : token, username: username || null, caFile: caFile || null });
       setToken('');
     } catch (error) { setError(error instanceof Error ? error.message : String(error)); }
     finally { controller.current=null;setSource(old=>({...old,token:''}));setToken('');setSubmitting(false); }
@@ -64,6 +65,7 @@ export function MigrationPlans({ status, onSubmit }: { status: Status; onSubmit:
         {!anonymous && <><label className="field"><span>Destination access token</span><input aria-label="Destination access token" type="password" required maxLength={4096} value={token} onChange={event => setToken(event.target.value)} autoComplete="off"/><small>The same token reads provider metadata and Git refs. It is cleared after starting the job.</small></label><label className="field"><span>Git username (optional)</span><input aria-label="Destination Git username" value={username} onChange={event => setUsername(event.target.value)} autoComplete="off"/><small>Uses the API actor login when available; otherwise a provider token username.</small></label></>}
         <label className="field"><span>Private CA bundle (optional)</span><div className="path-input"><input aria-label="Destination CA bundle" value={caFile} onChange={event => setCaFile(event.target.value)}/><button type="button" aria-label="Browse destination CA bundle" onClick={() => void choosePath('key_open').then(path => { if (path) setCaFile(path); }).catch(() => setError('Cannot open the certificate picker.'))}><FolderOpen size={17}/></button></div><small>TLS stays verified. Redirects are refused.</small></label>
         {error && <p role="alert" className="job-error">{error}</p>}
+        <label className="checkbox-field"><input type="checkbox" aria-label="Verify full Git ancestry" checked={verifyAncestry} disabled={submitting||status.busy} onChange={e=>setVerifyAncestry(e.target.checked)}/>Verify full Git ancestry (read-only)</label><p className="form-hint">Optional: downloads full destination Git history into verified encrypted temporary storage. Up to 512 combined branch/tag refs. Large histories can take time and disk space. LFS payload availability and write authorization are not checked.</p>
         <button className="button primary" disabled={!ready}><GitBranch size={17}/> Prepare read-only plan</button>
       </form>
     </section>

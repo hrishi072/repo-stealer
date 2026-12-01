@@ -23,7 +23,7 @@ export type Action =
   | { kind: 'capture_local'; name: string; source: string; includeLfs: boolean }
   | { kind:'capture_ssh';name:string;url:string;privateKey:string|null;hostKey:SshHostKey }
   | { kind: 'capture_remote'; name: string; url: string; username: string|null; token: string|null; caFile: string|null; includeLfs: boolean }
-  | { kind: 'prepare_plan'; name: string; provider: 'github'|'gitlab'; instance: string|null; repository: string; token: string|null; username: string|null; caFile: string|null }
+  | { kind: 'prepare_plan'; verifyAncestry?: boolean; name: string; provider: 'github'|'gitlab'; instance: string|null; repository: string; token: string|null; username: string|null; caFile: string|null }
   | { kind:'prepare_new_migration'; name:string; provider:'github'|'gitlab'; instance:string|null; repository:string; token:string; username:string|null; caFile:string|null }
   | { kind:'execute_new_migration'; planId:string; confirmation:string; token:string; username:string|null; caFile:string|null }
   | { kind: 'inspect_migration'; planId:string }

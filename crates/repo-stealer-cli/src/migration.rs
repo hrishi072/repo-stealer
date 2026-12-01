@@ -1,5 +1,7 @@
 use repo_stealer_git::{Options, Workspace};
-use repo_stealer_migration::{execute_new, prepare, prepare_new, Access, Destination, Provider};
+use repo_stealer_migration::{
+    execute_new, prepare, prepare_ancestry, prepare_new, Access, Destination, Provider,
+};
 use repo_stealer_vault::{SecretString, Vault};
 use std::{
     collections::BTreeMap, ffi::OsString, path::Path, sync::atomic::Ordering, time::Duration,
@@ -8,7 +10,8 @@ use std::{
 pub const HELP:&str="Read-only migration preview (no create/push/delete):
   repo-stealer migration plan VAULT SNAPSHOT --provider github|gitlab --repository OWNER/REPO --work-root ROOT
   [--instance HTTPS_BASE] [--username GIT_USERNAME] [--ca-file PEM] [--anonymous]
-  [--secrets-stdin | --password-stdin] [--timeout-seconds N]
+  [--secrets-stdin | --password-stdin] [--timeout-seconds N] [--verify-ancestry]
+--verify-ancestry downloads/verifies destination Git history in encrypted storage; no writes or execution authorization.
 Encrypted history and read-only reconciliation:
   repo-stealer migration history VAULT [--offset N] [--limit 1..20] [--password-stdin]
   repo-stealer migration inspect VAULT PLAN_ID [--password-stdin]
@@ -39,7 +42,10 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         let key = arg.to_str().ok_or(HELP)?;
-        if matches!(key, "--anonymous" | "--secrets-stdin" | "--password-stdin") {
+        if matches!(
+            key,
+            "--anonymous" | "--secrets-stdin" | "--password-stdin" | "--verify-ancestry"
+        ) {
             if !flags.insert(key) {
                 return Err(HELP.into());
             }
@@ -82,6 +88,10 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
         if values.contains_key(key) && text(key).is_none() {
             return Err(HELP.into());
         }
+    }
+    let verify_ancestry = flags.contains("--verify-ancestry");
+    if verify_ancestry && positional[0] != "plan" {
+        return Err(HELP.into());
     }
     let anonymous = flags.contains("--anonymous");
     let json = flags.contains("--secrets-stdin");
@@ -221,7 +231,11 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
             serde_json::to_string_pretty(&plan).map_err(|_| "Cannot encode plan")?
         );
     } else {
-        let plan = prepare(
+        let plan = (if verify_ancestry {
+            prepare_ancestry
+        } else {
+            prepare
+        })(
             &vault,
             item,
             destination.as_ref().ok_or(HELP)?,

@@ -295,6 +295,18 @@ def desktop_workflow(args, agent):
                     wait.until(lambda d:d.find_elements(By.CSS_SELECTOR,'section[aria-label="Migration plan result"]'))
                     assert driver.find_element(By.CSS_SELECTOR,'input[aria-label="Destination access token"]').get_attribute("value")==""
                     assert "Write authorization unproven" in driver.find_element(By.TAG_NAME,"body").text
+                    graph_box=driver.find_element(By.CSS_SELECTOR,'input[aria-label="Verify full Git ancestry"]')
+                    if not graph_box.is_selected():graph_box.click()
+                    provider_server.allow_fetch=True
+                    fill("Destination access token",TOKEN);click("Prepare read-only plan");graph_result=completed()
+                    assert graph_result['plan']['sourceVerification']=='verified_git_object_graph' and not graph_result['plan']['blockers'],graph_result['plan']
+                    assert graph_result['plan']['executionSupported'] is False and graph_result['vault']['itemCount']==2
+                    assert TOKEN not in json.dumps(graph_result)
+                    wait.until(lambda d:'verified git object graph' in d.find_element(By.CSS_SELECTOR,'section[aria-label="Migration plan result"]').text)
+                    assert not list(work.glob('.rs-git-*'))
+                    driver.find_element(By.CSS_SELECTOR,'input[aria-label="Verify full Git ancestry"]').click()
+                    provider_server.allow_fetch=False
+
                 for stall in ("slow-api", "slow-api-body"):
                     provider_server.mode=stall
                     provider_server.external_requests.clear()

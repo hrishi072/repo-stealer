@@ -29,6 +29,7 @@ use std::{
 
 /// Deliberately neither Debug nor Serialize. The same token is used for API
 /// and Git authentication, only against the selected destination.
+#[derive(Clone)]
 pub struct Access {
     pub token: SecretString,
     pub git_username: Option<String>,
@@ -82,6 +83,8 @@ pub struct Row {
 pub struct Plan {
     pub summary: Summary,
     pub rows: Vec<Row>,
+    #[serde(skip)]
+    observed: Option<repo_stealer_git::Advertisement>,
 }
 
 fn check(options: &Options) -> Result<()> {
@@ -226,6 +229,19 @@ pub fn prepare(
     options: &Options,
 ) -> Result<Plan> {
     check(options)?;
+    let source = snapshot_refs(vault, name, options)?;
+    prepare_source(source, destination, access, ca, workspace, options)
+}
+
+fn prepare_source(
+    source: repo_stealer_git::SnapshotRefs,
+    destination: &Destination,
+    access: Option<Access>,
+    ca: Option<&Path>,
+    workspace: &Workspace,
+    options: &Options,
+) -> Result<Plan> {
+    check(options)?;
     if let Some(access) = &access {
         let token = access.token.expose_secret();
         ensure!(
@@ -233,7 +249,6 @@ pub fn prepare(
             "Token must contain 1..4096 bytes without control characters"
         );
     }
-    let source = snapshot_refs(vault, name, options)?;
     let mut summary = Summary {
         schema: 1,
         observed_at: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
@@ -279,6 +294,7 @@ pub fn prepare(
         let plan = Plan {
             summary,
             rows: vec![],
+            observed: None,
         };
         refuse_reflection(&plan, access.as_ref())?;
         return Ok(plan);
@@ -357,6 +373,7 @@ pub fn prepare(
     let after = observe();
     check(options)?;
     let mut rows = Vec::new();
+    let mut observed = None;
     if repo_after.as_ref() != Some(&repo) || actor_after != summary.actor {
         summary
             .blockers
@@ -367,6 +384,8 @@ pub fn prepare(
                 .blockers
                 .push("destination_refs_changed_during_preflight".into());
         } else {
+            refuse_reflection(after, access.as_ref())?;
+            observed = Some(after.clone());
             summary.destination_excluded_refs = after.refs.keys().filter(|n| !portable(n)).count();
             summary.destination_head = after.symbolic_head.clone();
             summary.destination_fingerprint = Some(format!(
@@ -421,7 +440,11 @@ pub fn prepare(
     for row in &rows {
         *summary.counts.entry(row.change.clone()).or_default() += 1;
     }
-    let plan = Plan { summary, rows };
+    let plan = Plan {
+        summary,
+        rows,
+        observed,
+    };
     refuse_reflection(&plan, access.as_ref())?;
     Ok(plan)
 }
@@ -445,3 +468,6 @@ fn refuse_reflection(value: &impl Serialize, access: Option<&Access>) -> Result<
     }
     Ok(())
 }
+
+mod ancestry;
+pub use ancestry::prepare_ancestry;

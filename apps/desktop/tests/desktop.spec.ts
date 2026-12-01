@@ -26,11 +26,12 @@ async function mockDesktop(page: Page, unlocked = false, workspace = false, plan
         const found=all.filter(item=>item.name.toLowerCase().includes(query.toLowerCase())&&(!snapshotsOnly||item.kind==='git_snapshot'));
         return {items:found.slice(offset,offset+limit),total:found.length};
       }
-      if (command === 'get_plan_rows') { const {offset,limit}=args as {offset:number;limit:number}; return {total:41,rows:Array.from({length:Math.min(limit,41-offset)},(_,n)=>({name:`refs/heads/branch-${offset+n}`,sourceOid:'c'.repeat(40),destinationOid:null,change:'create_candidate'}))}; }
+      if (command === 'get_plan_rows') { const {offset,limit}=args as {offset:number;limit:number}; return {total:41,rows:Array.from({length:Math.min(limit,41-offset)},(_,n)=>({name:`refs/heads/branch-${offset+n}`,sourceOid:'c'.repeat(40),destinationOid:state.plan?.sourceVerification==='verified_git_object_graph'?'b'.repeat(40):null,change:state.plan?.sourceVerification==='verified_git_object_graph'?'fast_forward_candidate':'create_candidate'}))}; }
       if (command === 'lock_vault') { state.vault = null; state.plan = null; state.newMigration=null;state.migrationResult=null;state.migrationHistory=null;state.workflow=null;state.discovery=null;state.readiness=null; return; }
       if (command === 'start_job') {
-        const {action}=args as {action:{kind:string;planId:string;name:string;repository:string;provider:string;instance:string;request?:WorkflowRequest}};
+        const {action}=args as {action:{kind:string;verifyAncestry?:boolean;planId:string;name:string;repository:string;provider:string;instance:string;request?:WorkflowRequest}};
         if(action.kind!=='check_readiness')state.readiness=null;
+        if(action.kind==='prepare_plan'&&action.verifyAncestry&&state.plan){state.plan.sourceVerification='verified_git_object_graph';state.plan.counts={fast_forward_candidate:41};}
         if(action.kind==='check_readiness')state.readiness={schema:1,captureReady:!!state.workspace,availableBytes:state.workspace?1024**3:null,checks:[{id:'git',state:'ready',code:'git_supported',message:'Git 2.48 or newer is available.'},{id:'workspace',state:state.workspace?'ready':'warning',code:state.workspace?'workspace_verified':'workspace_not_selected',message:state.workspace?'Working storage verified.':'Select encrypted working storage.'}]};
         if(action.kind==='workflow'&&action.request){
           const request=action.request,id=++nextJob;
@@ -678,4 +679,17 @@ test('changed repository identity across discovery pages blocks draft import',as
 
 test('readiness is explicit, works while locked and clears on lock or another operation',async({page})=>{
  await mockDesktop(page,true,true);await page.goto('/');await navigate(page,'Settings');const panel=page.getByRole('region',{name:'Local readiness diagnostics'});await panel.getByRole('button',{name:'Check readiness',exact:true}).click();await expect(panel).toContainText('Local/HTTPS capture prerequisites passed');expect((await actions(page))[0]).toEqual({kind:'check_readiness'});await page.getByRole('button',{name:'Lock vault',exact:true}).click();await expect(panel).not.toContainText('prerequisites passed');await panel.getByRole('button',{name:'Check readiness',exact:true}).click();await expect(panel).toContainText('Local/HTTPS capture prerequisites passed');expect(await page.evaluate(()=>localStorage.length+sessionStorage.length)).toBe(0);
+});
+
+
+test('opt-in ancestry refreshes rows at the same observation time and never offers writes',async({page})=>{
+ await mockDesktop(page,true,true,true);await page.goto('/');await navigate(page,'Migration plans');
+ const result=page.getByRole('region',{name:'Migration plan result'});await expect(result).toContainText('create candidate');
+ await page.getByLabel('Plan source snapshot',{exact:true}).fill('history');await page.getByLabel('Destination repository',{exact:true}).fill('group/sub/repo');await page.getByLabel('Destination access token',{exact:true}).fill('synthetic-ancestry-token');
+ await page.getByLabel('Verify full Git ancestry',{exact:true}).check();await page.getByRole('button',{name:'Prepare read-only plan',exact:true}).click();
+ await expect(result).toContainText('verified git object graph');await expect(result).toContainText('fast forward candidate');await expect(result).not.toContainText('create candidate');
+ const sent=await actions(page);expect(sent).toHaveLength(1);expect(sent[0].kind).toBe('prepare_plan');expect(sent[0].verifyAncestry).toBe(true);
+ await expect(page.getByLabel('Destination access token',{exact:true})).toHaveValue('');await expect(result).toContainText('Write authorization unproven');await expect(result.getByRole('button',{name:/apply|execute|sync/i})).toHaveCount(0);
+ await page.getByRole('button',{name:'Lock vault',exact:true}).click();await expect(result).toHaveCount(0);await expect(page.getByLabel('Verify full Git ancestry',{exact:true})).not.toBeChecked();
+ expect(await page.evaluate(()=>localStorage.length+sessionStorage.length)).toBe(0);
 });

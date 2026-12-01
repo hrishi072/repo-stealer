@@ -451,7 +451,7 @@ fn parse_advertisement(bytes: &[u8]) -> Result<Advertisement> {
     Ok(result)
 }
 impl Advertisement {
-    fn matches(&self, manifest: &Manifest) -> Result<()> {
+    pub(crate) fn matches(&self, manifest: &Manifest) -> Result<()> {
         let refs: BTreeMap<_, _> = manifest
             .refs
             .iter()

@@ -10,7 +10,7 @@ import tempfile
 import time
 import urllib.parse
 
-from test_git import PASSWORD, encrypted_files, fixture, git
+from test_git import PASSWORD, encrypted_files, fixture, git, inventory
 from test_remote import HTTPSFixture, TOKEN, USERNAME, command
 
 
@@ -75,6 +75,7 @@ class ProviderFixture(HTTPSFixture):
                     repo_path = api + ("repos/" + owner.project if owner.provider == "github" else "projects/" + urllib.parse.quote(owner.project, safe=""))
                     if path == repo_path:
                         owner.repo_reads += 1
+                        if owner.mode=='ancestry-changed-refs' and owner.repo_reads==3:git(owner.repository,'update-ref','refs/heads/raced-during-ancestry','HEAD')
                         clone = owner.instance + "/" + owner.project + ".git"
                         if owner.mode == "hostile-clone":
                             clone = "https://external.invalid/owner/repo.git"
@@ -107,6 +108,7 @@ class ProviderFixture(HTTPSFixture):
                     if self.command == "POST":
                         body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
                         owner.rpc_bodies.append(body)
+                        if owner.mode=='ancestry-fetch-denied' and (b'command=fetch' in body or b'want ' in body):return self.send(403)
                         if not owner.allow_fetch:
                             assert b"command=fetch" not in body and b"command=push" not in body, "Plan fetched or pushed objects"
                         self.rfile = io.BytesIO(body)
@@ -148,11 +150,13 @@ def main():
             git(server.repository, "update-ref", "-d", "refs/heads/feature")
             before = {p.relative_to(vault): p.read_bytes() for p in vault.rglob("*") if p.is_file()}
 
-            def plan(mode="normal", *, token=TOKEN, ca=True, name="source", timeout=30, ok=True):
+            def plan(mode="normal", *, token=TOKEN, ca=True, name="source", timeout=30, ok=True, ancestry=False):
+                server.allow_fetch=ancestry
                 server.mode = mode; server.repo_reads = 0; server.policy_pages.clear(); server.external_requests.clear(); server.rpc_bodies.clear()
                 result = command(binary, "migration", "plan", vault, name, "--provider", server.provider,
                                  "--repository", server.project, "--instance", server.instance, "--work-root", work, "--timeout-seconds", timeout,
                                  "--username", USERNAME, *( ["--ca-file", server.certificate] if ca else []),
+                                 *(["--verify-ancestry"] if ancestry else []),
                                  secrets={**secrets, "token": token}, ok=ok)
                 if not ok:
                     return result
@@ -178,6 +182,24 @@ def main():
                 assert good["summary"]["sourceExcludedRefs"] > 0
                 assert good["summary"]["destinationFingerprint"]
                 assert server.rpc_bodies, "No real Git protocol observation"
+                destination_before=inventory(server.repository)
+                graph=plan(ancestry=True)
+                assert graph['summary']['sourceVerification']=='verified_git_object_graph' and not graph['summary']['blockers'],graph
+                graph_rows={r['name']:r['change'] for r in graph['rows']}
+                assert graph_rows['refs/heads/main']=='fast_forward_candidate',graph_rows
+                assert graph_rows['refs/heads/destination-only']=='destination_only_preserve'
+                assert graph_rows['refs/tags/v1']=='tag_conflict_preserve'
+                assert 'ancestry_and_git_object_graph_not_verified_by_this_preview' not in graph['summary']['warnings']
+                assert any(b'command=fetch' in body or b'want ' in body for body in server.rpc_bodies),'No real graph acquisition'
+                assert not list(work.glob('.rs-git-*')),'Ancestry staging leaked'
+                assert inventory(server.repository)==destination_before,'Planner changed destination'
+                failed_graph=plan('ancestry-fetch-denied',ancestry=True)
+                assert failed_graph['rows']==[] and failed_graph['summary']['blockers'],failed_graph
+                raced_graph=plan('ancestry-changed-refs',ancestry=True)
+                assert raced_graph['rows']==[] and 'destination_identity_or_permissions_changed_during_ancestry' in raced_graph['summary']['blockers'],raced_graph
+                git(server.repository,'update-ref','-d','refs/heads/raced-during-ancestry')
+                assert inventory(server.repository)==destination_before
+
                 paged = plan("pagination")
                 assert all(p["complete"] for p in paged["summary"]["policies"])
                 assert any(page == 2 for _, page in server.policy_pages)
@@ -210,17 +232,23 @@ def main():
             empty_plan=plan()
             assert "empty_destination_object_format_unknown" in empty_plan["summary"]["warnings"]
             assert empty_plan["rows"] and all(row["change"]=="create_candidate" for row in empty_plan["rows"])
+            empty_graph=plan(ancestry=True)
+            assert empty_graph['rows'] and not empty_graph['summary']['blockers'],empty_graph
+            assert all(row['change']=='create_candidate' for row in empty_graph['rows'])
             empty.rename(empty.with_name("empty.git"))
             sha = fixture(root / "sha256-source", "sha256")
             git(sha,"clone","--mirror",str(sha),str(server.repository))
             incompatible=plan()
             assert "incompatible_git_object_format" in incompatible["summary"]["blockers"] and not incompatible["rows"]
+            incompatible_graph=plan(ancestry=True)
+            assert not incompatible_graph['rows'] and incompatible_graph['summary']['blockers'],incompatible_graph
             # Authentication must consume the tail, not trust a readable header.
             objects = list((vault / "data/objects").glob("*"))
             assert len(objects) == 2
             for path in objects:
                 data = bytearray(path.read_bytes()); data[-1] ^= 1; path.write_bytes(data)
             plan(ok=False)
+            plan(ok=False,ancestry=True)
             assert server.external_requests == [], "Corrupted source contacted destination"
         encrypted_files(work)
         print("GitHub/GitLab TLS API identity/policy/ref preflight, no writes, no token leaks, source authentication and stale/partial-plan checks passed.")

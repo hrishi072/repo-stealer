@@ -91,6 +91,8 @@ pub enum Action {
     },
     PreparePlan {
         name: String,
+        #[serde(default)]
+        verify_ancestry: bool,
         provider: repo_stealer_migration::Provider,
         instance: Option<String>,
         repository: String,
@@ -1072,6 +1074,7 @@ fn perform(
             }
             Action::PreparePlan {
                 name,
+                verify_ancestry,
                 provider,
                 instance,
                 repository,
@@ -1096,7 +1099,11 @@ fn perform(
                 let root = Workspace::open(Path::new(
                     &workspace.as_ref().ok_or("workspace required")?.path,
                 ))?;
-                return Ok(Outcome::Plan(Box::new(repo_stealer_migration::prepare(
+                return Ok(Outcome::Plan(Box::new((if verify_ancestry {
+                    repo_stealer_migration::prepare_ancestry
+                } else {
+                    repo_stealer_migration::prepare
+                })(
                     vault.as_ref().ok_or("vault required")?,
                     &name,
                     &destination,
