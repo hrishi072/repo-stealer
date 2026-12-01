@@ -1,6 +1,6 @@
 # Desktop application
 
-This guide describes alpha.9: record-aware archives, clean grouped navigation and three themes, encrypted profiles, bounded provider discovery, durable bulk refresh queues and readiness diagnostics, alongside existing Git/LFS capture, restore and guarded new-private migration. Choose `repo-stealer-desktop-*` from the [alpha.9 release](https://github.com/hrishi072/repo-stealer/releases/tag/v0.1.0-alpha.9). Publication is gated by the full signed-tag matrix; [the release audit](ALPHA9-RELEASE-AUDIT.md) records evidence.
+This guide describes alpha.9: record-aware archives, clean grouped navigation and three themes, encrypted profiles, bounded provider discovery, durable bulk refresh queues and readiness diagnostics, alongside existing Git/LFS capture, restore and guarded new-private migration. Choose `repo-stealer-desktop-*` from the [alpha.9 release](https://github.com/hrishi072/repo-stealer/releases/tag/v0.1.0-alpha.9). The [signed-tag workflow](https://github.com/hrishi072/repo-stealer/actions/runs/46653548295) passed; all ten downloaded package hashes matched SHA256SUMS. [The release audit](ALPHA9-RELEASE-AUDIT.md) records evidence.
 
 Alpha.6 adds [encrypted LFS payload capture, offline restore and guarded migration](GIT-LFS.md). Capture remains Git-only unless explicitly enabled. LFS manifest v3 requires alpha.6; older snapshot and same-key backup formats remain readable.
 

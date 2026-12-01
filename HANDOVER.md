@@ -1,3 +1,9 @@
+## 2026-12-01 — alpha.9 released and independently verified
+
+User's final batch/release audit is complete. Published [alpha.9 release](https://github.com/hrishi072/repo-stealer/releases/tag/v0.1.0-alpha.9) from signed tag `v0.1.0-alpha.9` at `58f9501010f091d427b3c4a826bf9614deb9a292`. The [signed-tag workflow](https://github.com/hrishi072/repo-stealer/actions/runs/46653548295) passed the entire Linux/Windows and Fedora/openSUSE matrix, both native desktops, 47 browser regressions per OS, 14 Python fixture/hook/release contracts per native OS, CLI suites, all ten packages, reciprocal recovery, exact asset/version/tag checks, publication and staging cleanup. All ten downloaded package hashes independently matched SHA256SUMS and available GitHub asset digests; local ignored receipt: `dist/releases/v0.1.0-alpha.9/VERIFIED.json`.
+
+The complete batch and explicit deferred scope are in [ALPHA9-RELEASE-AUDIT.md](docs/ALPHA9-RELEASE-AUDIT.md). Ticket #6/milestone alpha.9 are closed and board updated; #8 remains future existing-destination sync design. Source commits/tag are SSH-signed; OS installers remain unsigned. No further small-change release is planned. Final documentation-only commit records publication with `[skip ci]`; the real pre-push gate still runs. Do not move the published tag.
+
 ## 2026-12-01 — final guide consistency correction before publication
 
 Stopped the first tag build before publication after finding feature-guide introductions still claiming later slices were pending. Release API confirmed alpha.9 did not exist. Updated current feature guides/README to describe the complete batch and link publication evidence. The unpublished tag is replaced using a lease on its exact prior object; no published release/tag is moved. Both original branch/tag runs were cancelled with their own cleanup. The corrected signed source/tag must run the full matrix before publishing.

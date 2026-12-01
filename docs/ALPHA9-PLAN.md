@@ -1,6 +1,6 @@
 # Alpha.9 batch: bulk capture and workflow reliability
 
-Status: batch in progress. Slice 1 is implemented and passed native Linux/Windows acceptance; profiles/durable queues have passed native Linux/Windows and reciprocal recovery acceptance; bounded discovery has passed native Linux/Windows acceptance; readiness/platform native acceptance has passed; the final pre-tag batch audit is ready; signed-tag publication/checksum gates stay open. Development version is alpha.9; alpha.8 remains the published release and no alpha.9 tag/installer is published. Implement reviewable slices with signed commits and updated docs, then release only after the full agreed batch is ready and its release gates pass.
+Status: complete and published as [alpha.9 release](https://github.com/hrishi072/repo-stealer/releases/tag/v0.1.0-alpha.9). All agreed slices passed together; the [signed-tag workflow](https://github.com/hrishi072/repo-stealer/actions/runs/46653548295) repeated native/package/recovery acceptance and publication. All ten downloaded package hashes matched SHA256SUMS; staging cleanup passed. Earlier pending statements below describe implementation stages. See [the final release audit](ALPHA9-RELEASE-AUDIT.md).
 
 ## 2026-11-30 scope extension
 
@@ -91,3 +91,7 @@ Start with slice 1 (record-aware library/pickers), then profiles and discovery, 
 ## Final pre-tag audit
 
 [The release audit](ALPHA9-RELEASE-AUDIT.md) accepts all agreed slices and records the combined native proof, compatibility, bounded discovery and deferred write scope. Release notes now describe the complete batch. Exact-name package/version/checksum regressions close the final packaging-check gap. Publish only after the signed-tag matrix passes; keep ticket #6 open through independent hash verification and cleanup.
+
+## Publication complete
+
+[alpha.9 release](https://github.com/hrishi072/repo-stealer/releases/tag/v0.1.0-alpha.9) is published from signed source `58f9501`. The [signed-tag workflow](https://github.com/hrishi072/repo-stealer/actions/runs/46653548295), ten independent downloaded hashes and cleanup passed. Ticket #6 and milestone alpha.9 are closed. Future existing-destination synchronization remains ticket #8 and is not enabled by this release.

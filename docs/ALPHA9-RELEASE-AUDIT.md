@@ -1,6 +1,6 @@
 # Alpha.9 release audit — 2026-12-01
 
-Pre-tag batch audit: ready. Publication remains gated by a signed tag, the complete tag workflow, independent downloaded package hashes and staging cleanup. No product feature scope is added during this audit.
+Batch audit and publication: passed. The signed-tag workflow, all ten independent downloaded package hashes and staging cleanup passed. No product feature scope is added during this audit.
 
 ## Batch acceptance
 
@@ -31,4 +31,6 @@ The private [delivery board](https://github.com/users/hrishi072/projects/4/views
 
 ## Publication evidence
 
-Pending signed-tag workflow and downloaded package verification. Alpha.8 remains the published installer release until those gates pass.
+Published [alpha.9 release](https://github.com/hrishi072/repo-stealer/releases/tag/v0.1.0-alpha.9) from SSH-signed tag `v0.1.0-alpha.9`, source `58f9501010f091d427b3c4a826bf9614deb9a292`. The [signed-tag workflow](https://github.com/hrishi072/repo-stealer/actions/runs/46653548295) passed quality, both native CLI/desktop matrices, both distro RPM desktop gates, reciprocal recovery, exact-name/version package validation, tag verification, publication and cleanup. Four GUI installers plus six CLI packages and SHA256SUMS are available.
+
+On 2026-12-01, all ten published packages were independently downloaded and matched SHA256SUMS using `sha256sum --check`; their digests also matched GitHub asset digests when present. Local evidence is retained in ignored `dist/releases/v0.1.0-alpha.9/VERIFIED.json`. The run's temporary staging draft is absent. Ticket #6 and the alpha.9 milestone are complete. No OS code signing or additional compatibility claim is implied.

@@ -115,3 +115,7 @@ Vault/snapshot/same-key backup formats are unchanged. Source commits/tag are SSH
 ## Alpha.9 batch release audit
 
 See [the final scope/compatibility and evidence audit](ALPHA9-RELEASE-AUDIT.md). All feature slices passed together in [native run 46649268471](https://github.com/hrishi072/repo-stealer/actions/runs/46649268471), including actual Fedora/openSUSE RPM desktops. The final signed-tag workflow must repeat the full matrix before publication; independently download and verify all ten hashes afterward. Track publication in ticket #6.
+
+## Alpha.9 publication verified — 2026-12-01
+
+[alpha.9 release](https://github.com/hrishi072/repo-stealer/releases/tag/v0.1.0-alpha.9) targets signed source `58f9501`. The [signed-tag workflow](https://github.com/hrishi072/repo-stealer/actions/runs/46653548295) passed all jobs, including native Linux/Windows, installed Fedora/openSUSE RPM desktops, reciprocal recovery, exact package/version checks, signature verification and cleanup. Four desktop installers and six CLI packages were downloaded independently; all ten SHA-256 hashes matched SHA256SUMS (and available GitHub asset digests). Verification evidence is retained under ignored `dist/releases/v0.1.0-alpha.9/`. The final [release audit](ALPHA9-RELEASE-AUDIT.md) and ticket #6 record completion.
