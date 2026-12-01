@@ -1,3 +1,9 @@
+## 2026-12-01 — alpha.9 final pre-tag audit
+
+User authorized the final batch/release audit and installer publication only after full readiness. All five slices are mapped to combined native evidence in [ALPHA9-RELEASE-AUDIT.md](docs/ALPHA9-RELEASE-AUDIT.md); no remaining feature gate was found. Existing-destination writes remain excluded. Ticket #6 is In progress. Prior full native run 46649268471 on signed 04ba0bb is valid; 094e9e7 changes Markdown only.
+
+Audit corrected alpha.8/stale RPM release notes and extension-only release checks that could hide missing CLI packages behind desktop packages. Exact ten-name manifest, root/standalone Cargo/npm/lock/Tauri tag consistency, nonempty regular-file checks and bounded hashes now gate publication, with Python regressions. Next: hook, signed source push/tag v0.1.0-alpha.9, full tagged matrix, independent downloaded hashes, cleanup and board/docs closure. No publication claimed yet.
+
 ## 2026-12-01 — pipeline and readiness/platform acceptance
 
 User priority completed: pipeline repaired, tracked pre-push checks installed, private [delivery board](https://github.com/users/hrishi072/projects/4/views/2) linked and populated with eight assigned acceptance-based tickets and alpha.9 milestone. [Full native run 46649268471](https://github.com/hrishi072/repo-stealer/actions/runs/46649268471) passed on signed `04ba0bb`: quality/minimum Rust, Linux/Windows CLI and native desktops, 47 browser cases per OS, DEB/extracted AppImage/NSIS, both Fedora/openSUSE installed RPM readiness/themes/encrypted vault-backup-recovery and reciprocal archive recovery. Temporary staging cleanup passed. Font dependencies resolve through the actual RPM. This accepts the readiness/platform increment and pipeline repair, not a new release.

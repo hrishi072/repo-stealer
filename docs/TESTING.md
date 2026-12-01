@@ -246,3 +246,7 @@ New unit/browser/TLS fixtures exercise cloud/prefix routes, explicit membership 
 ## Readiness and platform hardening (acceptance pending)
 
 See [diagnostics and native/RPM fixtures](READINESS-AND-HARDENING.md). Targeted Git checks cover cancellation/process reaping and plaintext refusal. New native cases cover missing tools, Unicode/nested Git paths, access/lock failures, real ENOSPC object/backup non-publication and recovery, and installed RPM webviews. Full native evidence remains pending; no relaxed encryption or extraction-only substitution is accepted.
+
+## Alpha.9 final batch audit
+
+[Full run 46649268471](https://github.com/hrishi072/repo-stealer/actions/runs/46649268471) passed on signed `04ba0bb`: all native Linux/Windows engine and desktop tests, 47 browser cases per OS, installed DEB/NSIS, extracted AppImage, Fedora/openSUSE installed RPM readiness/themes/encrypted backup-recovery, reciprocal fixtures and cleanup. Earlier pending statements above describe their increment stages. [The release audit](ALPHA9-RELEASE-AUDIT.md) maps all slices and format/credential boundaries. New release-manifest regressions require every CLI/desktop asset and reject wrong-version/extra/empty/nonregular/link inputs; the pre-push hook and both native jobs run these Python contracts. The tag run repeats acceptance before publishing.

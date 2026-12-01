@@ -1,6 +1,6 @@
-# Alpha.9 proposal: bulk capture and workflow reliability
+# Alpha.9 batch: bulk capture and workflow reliability
 
-Status: batch in progress. Slice 1 is implemented and passed native Linux/Windows acceptance; profiles/durable queues have passed native Linux/Windows and reciprocal recovery acceptance; bounded discovery has passed native Linux/Windows acceptance; readiness/platform native acceptance has passed; the final full-batch audit and signed-tag release gates stay open. Development version is alpha.9; alpha.8 remains the published release and no alpha.9 tag/installer is published. Implement reviewable slices with signed commits and updated docs, then release only after the full agreed batch is ready and its release gates pass.
+Status: batch in progress. Slice 1 is implemented and passed native Linux/Windows acceptance; profiles/durable queues have passed native Linux/Windows and reciprocal recovery acceptance; bounded discovery has passed native Linux/Windows acceptance; readiness/platform native acceptance has passed; the final pre-tag batch audit is ready; signed-tag publication/checksum gates stay open. Development version is alpha.9; alpha.8 remains the published release and no alpha.9 tag/installer is published. Implement reviewable slices with signed commits and updated docs, then release only after the full agreed batch is ready and its release gates pass.
 
 ## 2026-11-30 scope extension
 
@@ -87,3 +87,7 @@ Start with slice 1 (record-aware library/pickers), then profiles and discovery, 
 [Explicit diagnostics and hardening](READINESS-AND-HARDENING.md) adds shared CLI/desktop checks and native Unicode/access/disk-full cases, plus actual installed RPM webview acceptance on Fedora/openSUSE. All native/RPM gates must pass and the complete checklist must be audited before alpha.9 release. Implementation alone does not close the gate.
 
 [Full native acceptance 46649268471](https://github.com/hrishi072/repo-stealer/actions/runs/46649268471) passed on signed `04ba0bb`, including Linux/Windows storage and desktop suites, actual Fedora/openSUSE installed RPM readiness/backup recovery and reciprocal archives. Pipeline and hook regressions are also accepted. Track the final full-batch audit, release notes, signed-tag repeat and published checksum verification in [release ticket #6](https://github.com/hrishi072/repo-stealer/issues/6). Alpha.9 remains unreleased.
+
+## Final pre-tag audit
+
+[The release audit](ALPHA9-RELEASE-AUDIT.md) accepts all agreed slices and records the combined native proof, compatibility, bounded discovery and deferred write scope. Release notes now describe the complete batch. Exact-name package/version/checksum regressions close the final packaging-check gap. Publish only after the signed-tag matrix passes; keep ticket #6 open through independent hash verification and cleanup.
