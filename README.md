@@ -4,7 +4,7 @@ A local-first project for a desktop application for migrating, archiving, and ev
 
 **Status: experimental encrypted archive desktop and CLI.** Vaults and portable backups are encrypted with the same underlying key. Local full-history Git capture/restore uses verified encrypted working storage. The Tauri desktop exposes local vault, workspace, snapshot and backup operations, with native Linux/Windows workflow and installer checks. Read-only HTTPS acquisition supports explicit clone URLs, username/token credentials and custom CA trust. The GUI also supports SSH clone URLs with explicit host-key verification and SSH key/agent authentication. Read-only GitHub/GitLab destination preflight and migration plans support cloud and self-hosted instances. Guarded new private personal-repository migrations are implemented for GitHub/GitLab; existing destinations remain protected. Alpha.6 adds explicit encrypted LFS payload capture, offline restore and guarded migration; submodule transfer remains future work. The storage format has not had an independent security review.
 
-Download the [alpha.8 desktop installers and CLI packages](https://github.com/hrishi072/repo-stealer/releases/tag/v0.1.0-alpha.8). Choose `repo-stealer-desktop-*` for the graphical application.
+Desktop installers and CLI packages: [alpha.9 release](https://github.com/hrishi072/repo-stealer/releases/tag/v0.1.0-alpha.9). Choose `repo-stealer-desktop-*` for the graphical application.
 
 ## Start here
 
@@ -12,7 +12,7 @@ Download the [alpha.8 desktop installers and CLI packages](https://github.com/hr
 - [HTTPS capture](docs/REMOTE-CAPTURE.md)
 - [Architecture and stack](docs/ARCHITECTURE.md)
 - [Implementation sequence and acceptance gates](docs/ROADMAP.md)
-- [Proposed alpha.9 batch](docs/ALPHA9-PLAN.md)
+- [Alpha.9 batch and release audit](docs/ALPHA9-RELEASE-AUDIT.md)
 - [Existing script audit](docs/LEGACY-AUDIT.md)
 - [Encryption and backup design](docs/SECURITY.md)
 - [Encrypted Git snapshots and platform requirements](docs/GIT-SNAPSHOTS.md)
@@ -102,16 +102,10 @@ The [full Linux/Windows acceptance run](https://github.com/hrishi072/repo-steale
 
 Windows SSH agent mode explicitly selects the native service endpoint, so inherited Git Bash/WSL/custom sockets cannot redirect authentication. [Full Linux/Windows acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/44471044085) passed native CLI and real desktop agent capture/restore, host rejection, missing/unloaded identity, cancellation, Windows stopped-service and cleanup cases, plus existing installer and reciprocal recovery checks. See [Windows agent setup](docs/DESKTOP.md#windows-native-agent-setup). The [alpha.8 signed-tag workflow](https://github.com/hrishi072/repo-stealer/actions/runs/44474717064) repeated the full native Linux/Windows matrix and passed publication and cleanup. [Alpha.8](https://github.com/hrishi072/repo-stealer/releases/tag/v0.1.0-alpha.8) contains four desktop installers, six CLI packages and SHA256SUMS. All ten published package hashes were independently verified against SHA256SUMS.
 
-## Alpha.9 development
+## Alpha.9 batch
 
-The first [planned batch](docs/ALPHA9-PLAN.md) slice adds a [record-aware library and snapshot picker](docs/RECORD-LIBRARY.md): typed actions, snapshot-only filtering/pagination and explicit legacy/recovery inspection using a disposable encrypted cache. Linux/Windows native acceptance passed in [full native run 44509317354](https://github.com/hrishi072/repo-stealer/actions/runs/44509317354). Remaining profiles/discovery/queue/report features and release gates must be completed before alpha.9 installers; alpha.8 remains available above.
+Alpha.9 combines the [record-aware library](docs/RECORD-LIBRARY.md), [clean navigation, three themes and preview-only refresh/comparison workflows](docs/UX-AND-REFRESH.md), [encrypted profiles and durable serial bulk capture queues](docs/CONNECTIONS-AND-QUEUES.md), [bounded GitHub/GitLab discovery](docs/DISCOVERY.md) and [readiness/platform hardening](docs/READINESS-AND-HARDENING.md).
 
-The [alpha.9 desktop redesign and refresh workflows](docs/UX-AND-REFRESH.md) add a quiet homepage, grouped task navigation, light/dark/AMOLED themes, explicit newer-source captures, read-only cross-host comparison, refresh-before-migration and per-destination bulk review. [Full Linux/Windows acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46412699695) passed. No alpha.9 release was published; the remaining batch stays open.
-
-[Encrypted connection profiles and durable refresh queues](docs/CONNECTIONS-AND-QUEUES.md) are implemented in development with versioned backed-up metadata, explicit review, backend scheduling and interrupted-attempt recovery. [Full Linux/Windows acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46475058049) passed on signed `d65c4af`; later discovery and hardening acceptance is recorded below. Alpha.9 remains unreleased pending the final release audit.
-
-[Read-only provider discovery](docs/DISCOVERY.md) is implemented in development: reviewed profile-bound pages, safe clone URLs and selected rows into the durable capture draft. [Full Linux/Windows acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46488298667) passed on signed `d1ff005`; readiness/platform acceptance is recorded below; the full-batch release hold remains open.
-
-[Readiness and platform hardening](docs/READINESS-AND-HARDENING.md) is in development, including explicit tool/storage diagnostics and installed Fedora/openSUSE RPM desktop gates. [Full Linux/Windows and Fedora/openSUSE acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46649268471) passed on signed `04ba0bb`; the final full-batch release audit remains open, so alpha.9 is unreleased.
+[Combined native acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46649268471) passed Linux/Windows, actual installed Fedora/openSUSE RPM desktops and reciprocal recovery. Existing destinations remain protected; discovery is reviewed and bounded, refresh creates a new archive and comparisons stay read-only. The [release audit](docs/ALPHA9-RELEASE-AUDIT.md) records the signed-tag and downloaded-package verification gates. Source/tag signing is separate from OS installer signing.
 
 Development work is tracked on the private [delivery board](https://github.com/users/hrishi072/projects/4). See [contributor setup and mandatory pre-push checks](docs/DEVELOPMENT.md).

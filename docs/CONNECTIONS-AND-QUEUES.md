@@ -1,6 +1,6 @@
 # Encrypted connections and durable refresh queues
 
-This alpha.9 development increment adds connection metadata and durable capture evidence. Bounded [provider discovery](DISCOVERY.md) is accepted separately; remaining readiness/platform hardening and combined release gates remain open. This increment passed [Full Linux/Windows acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46475058049) on signed `d65c4af4d567a240ec772201f877a84274153cb1`; alpha.8 remains the published release.
+Alpha.9 includes encrypted connection metadata and durable capture evidence, bounded [provider discovery](DISCOVERY.md) and readiness/platform hardening. The complete batch passed [full Linux/Windows and Fedora/openSUSE acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46649268471). This guide describes the supported workflow; publication evidence is tracked in [the release audit](ALPHA9-RELEASE-AUDIT.md).
 
 ## Connections
 

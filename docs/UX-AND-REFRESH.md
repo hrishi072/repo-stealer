@@ -1,4 +1,4 @@
-# Desktop redesign and source refresh (alpha.9 development)
+# Desktop redesign and source refresh (alpha.9)
 
 The home screen is a starting point, not an inventory dashboard. It shows the next setup/capture action, a compact vault/storage status and three recent operations. Full paths, archive contents, hashes and destination controls live in their task screens. The design replaces stacked marketing panels, repeated shortcuts and metrics with one consistent navigation hierarchy.
 
@@ -48,6 +48,6 @@ Browser regressions cover navigation, all three themes, short/narrow windows, to
 
 Browser-only home previews (no local operations): [light](screenshots/desktop-home-alpha9-light.png), [dark](screenshots/desktop-home-alpha9-dark.png), [AMOLED](screenshots/desktop-home-alpha9-amoled.png).
 
-Four CI-built test installers are retained locally under ignored `dist-desktop/preview-aac71fa/`, with `BUILD.json` provenance and `SHA256SUMS`. Every file matched the corresponding GitHub asset digest. These are unreleased previews for Linux x86_64 DEB/RPM/AppImage and Windows x86_64 NSIS; alpha.8 remains the published release.
+Four CI-built test installers are retained locally under ignored `dist-desktop/preview-aac71fa/`, with `BUILD.json` provenance and `SHA256SUMS`. Every file matched the corresponding GitHub asset digest. These are unreleased previews for Linux x86_64 DEB/RPM/AppImage and Windows x86_64 NSIS; they are historical preview packages.
 
-The encrypted profile and durable refresh queue increment supersedes the original session refresh list described by the acceptance run above. The increment passed [Full Linux/Windows acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46475058049) on signed `d65c4af`. Alpha.9 remains unreleased.
+The encrypted profile and durable refresh queue increment supersedes the original session refresh list described by the acceptance run above. The increment passed [Full Linux/Windows acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46475058049) on signed `d65c4af`. The combined batch passed [full native acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46649268471); see [the release audit](ALPHA9-RELEASE-AUDIT.md) for publication evidence.

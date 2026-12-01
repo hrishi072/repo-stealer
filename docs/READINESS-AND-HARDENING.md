@@ -1,6 +1,6 @@
 # Readiness diagnostics and platform hardening
 
-Alpha.9 development increment; full native and RPM acceptance passed. Alpha.8 remains published. No release is authorized by a readiness report alone: the complete batch, native package gates and signed-tag checks must pass first.
+Alpha.9 includes these diagnostics and hardening; full native and RPM acceptance passed. No release is authorized by a readiness report alone: the complete batch, native package gates and signed-tag checks must pass first.
 
 ## Explicit checks
 

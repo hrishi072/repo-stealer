@@ -1,3 +1,7 @@
+## 2026-12-01 — final guide consistency correction before publication
+
+Stopped the first tag build before publication after finding feature-guide introductions still claiming later slices were pending. Release API confirmed alpha.9 did not exist. Updated current feature guides/README to describe the complete batch and link publication evidence. The unpublished tag is replaced using a lease on its exact prior object; no published release/tag is moved. Both original branch/tag runs were cancelled with their own cleanup. The corrected signed source/tag must run the full matrix before publishing.
+
 ## 2026-12-01 — alpha.9 final pre-tag audit
 
 User authorized the final batch/release audit and installer publication only after full readiness. All five slices are mapped to combined native evidence in [ALPHA9-RELEASE-AUDIT.md](docs/ALPHA9-RELEASE-AUDIT.md); no remaining feature gate was found. Existing-destination writes remain excluded. Ticket #6 is In progress. Prior full native run 46649268471 on signed 04ba0bb is valid; 094e9e7 changes Markdown only.

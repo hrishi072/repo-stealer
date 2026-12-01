@@ -1,6 +1,6 @@
 # Read-only provider repository discovery
 
-Alpha.9 development now includes bounded discovery through encrypted connection profiles. [Full Linux/Windows acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46488298667) passed on SSH-signed `d1ff0051f34fe232140ecc63ffd0a5d534beab43`. Alpha.8 remains the published release; remaining readiness/platform gates must pass before a combined alpha.9 release.
+Alpha.9 includes bounded discovery through encrypted connection profiles. The complete batch passed [full Linux/Windows and Fedora/openSUSE acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46649268471). See [the release audit](ALPHA9-RELEASE-AUDIT.md) for publication evidence; the scope and limits below remain explicit.
 
 ## Desktop workflow
 

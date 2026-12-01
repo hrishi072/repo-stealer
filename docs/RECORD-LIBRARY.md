@@ -1,6 +1,6 @@
-# Record-aware library (alpha.9 development)
+# Record-aware library (alpha.9)
 
-This implements the first alpha.9 slice. Alpha.8 remains the installer release; connection profiles, discovery, capture queues and the remainder of the batch are still pending.
+Alpha.9 includes record-aware browsing together with encrypted profiles, bounded discovery, durable capture/refresh queues, redesigned navigation/themes and readiness diagnostics. The complete batch passed [full Linux/Windows and Fedora/openSUSE acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46649268471). See [the release audit](ALPHA9-RELEASE-AUDIT.md) for publication evidence and limits.
 
 ## Library and picker behavior
 
