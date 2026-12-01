@@ -1,6 +1,6 @@
 # Readiness diagnostics and platform hardening
 
-Alpha.9 development increment; full native and RPM acceptance is pending. Alpha.8 remains published. No release is authorized by a readiness report alone: the complete batch, native package gates and signed-tag checks must pass first.
+Alpha.9 development increment; full native and RPM acceptance passed. Alpha.8 remains published. No release is authorized by a readiness report alone: the complete batch, native package gates and signed-tag checks must pass first.
 
 ## Explicit checks
 
@@ -31,4 +31,4 @@ The containers contain copied test inputs, without host-workspace or Docker-sock
 
 ## Acceptance status
 
-Implementation passed 57 local Rust tests (one privileged exclusion), 47 browser regressions, Clippy/formatting, production build and fixture syntax checks. Native acceptance remains pending. Root/desktop compilation, browser checks, native Linux/Windows storage/tool fixtures and actual installed Fedora/openSUSE RPM webviews must all pass before this increment or the full batch is marked accepted. Do not replace a failing native launch with a package-extraction-only check.
+Implementation passed 57 local Rust tests (one privileged exclusion), 47 browser regressions, Clippy/formatting, production build and fixture syntax checks. [Full native run 46649268471](https://github.com/hrishi072/repo-stealer/actions/runs/46649268471) passed on signed `04ba0bb`, covering Linux/Windows engine and real desktops, installed DEB/extracted AppImage/NSIS, Fedora/openSUSE RPM webviews and reciprocal encrypted recovery. The readiness/platform increment is accepted. The complete alpha.9 release audit and signed-tag publication/checksum gates remain open; no alpha.9 release is published.

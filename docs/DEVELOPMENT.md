@@ -10,7 +10,7 @@ After cloning on Linux or Windows (Git for Windows), install Python 3, Rust with
 python scripts/install_hooks.py
 ```
 
-The installer sets this checkout's `core.hooksPath` to the tracked `.githooks` directory. It refuses to replace another configured hook path. It does not modify identity or signing keys. Keep personal Git identity and SSH signing configured as documented in the project Git setup; sign commits before pushing. Git does not automatically install hooks on clone, so every contributor must run this setup once.
+The installer sets this checkout's `core.hooksPath` to the tracked `.githooks` directory. It refuses to replace another configured hook path. It does not modify identity or signing keys. Keep personal Git identity and SSH signing configured; sign commits before pushing. For SSH verification, configure `gpg.ssh.allowedSignersFile` to an absolute path to a trusted public-key allowlist. The tracked `.github/allowed_signers` contains the owner key; additional contributors need their trusted signer added deliberately. Hook installation does not add trust or generate keys. Git does not automatically install hooks on clone, so every contributor must run this setup once.
 
 A normal `git push` invokes checks before uploading refs. The hook requires a clean worktree matching every pushed commit's tree and verifies new commit/tag signatures. It rejects dirty or different-tree pushes because otherwise passing tests would not describe the uploaded code. Deleting refs needs no build. Do not bypass the hook.
 
