@@ -196,7 +196,7 @@ def main():
                 failed_graph=plan('ancestry-fetch-denied',ancestry=True)
                 assert failed_graph['rows']==[] and failed_graph['summary']['blockers'],failed_graph
                 raced_graph=plan('ancestry-changed-refs',ancestry=True)
-                assert raced_graph['rows']==[] and 'destination_identity_or_permissions_changed_during_ancestry' in raced_graph['summary']['blockers'],raced_graph
+                assert raced_graph['rows']==[] and 'destination_identity_permissions_or_refs_changed_during_ancestry' in raced_graph['summary']['blockers'],raced_graph
                 git(server.repository,'update-ref','-d','refs/heads/raced-during-ancestry')
                 assert inventory(server.repository)==destination_before
 

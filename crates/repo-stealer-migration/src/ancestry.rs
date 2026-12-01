@@ -76,9 +76,9 @@ pub fn prepare_ancestry(
                 || actor_after != plan.summary.actor
                 || refs_after.as_ref().ok() != Some(expected)
             {
-                plan.summary
-                    .blockers
-                    .push("destination_identity_or_permissions_changed_during_ancestry".into());
+                plan.summary.blockers.push(
+                    "destination_identity_permissions_or_refs_changed_during_ancestry".into(),
+                );
                 plan.rows.clear();
             } else {
                 for row in &mut plan.rows {

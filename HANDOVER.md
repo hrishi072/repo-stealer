@@ -1,3 +1,7 @@
+## 2026-12-01 — alpha.10 native fixture correction
+
+First run 46673634196 exposed a desktop test-mode transition: full GitHub graph analysis succeeded, but the fixture's unchecked native checkbox click left ancestry enabled for the following GitLab lightweight case while the fixture server forbade fetches. The native harness now scrolls, waits for enabled state, sets/verifies checkbox selection and resets the mode explicitly at each provider boundary. No fetch/write assertions or application encryption checks were removed. Final-observation blocker wording now includes ref-only races accurately. Full corrected acceptance remains pending; alpha.10 is unreleased.
+
 ## 2026-12-01 — alpha.10 read-only ancestry planner in progress
 
 User requested the first alpha.10 slice, retaining Linux/Windows, docs/board/signed pushes and the full-batch release hold. Development manifests/locks now alpha.10; published alpha.9 tag/installers are unchanged. Shared `VerifiedAncestry` restores source offline and queries verified source/destination object stores inside OS-encrypted owned temporary storage. Provider preflight and final API/ref rechecks remain read-only. Opt-in CLI flag and Compare checkbox; default lightweight preview stays compatible. Classification includes fast-forward, ahead, diverged, unrelated, new/unchanged/destination-only refs and tag conflicts. No remote or vault mutation, no new dependencies/formats and no execution API.

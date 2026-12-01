@@ -118,6 +118,15 @@ def desktop_workflow(args, agent):
                 return element.get_attribute("value")==str(value)
             wait.until(replace, message="Native input did not retain requested value: "+label)
 
+        def set_checkbox(label, checked):
+            def replace(d):
+                element=d.find_element(By.CSS_SELECTOR,f'input[aria-label="{label}"]')
+                if not element.is_enabled():return False
+                d.execute_script("arguments[0].scrollIntoView({block:'center'});",element)
+                if element.is_selected()!=checked:element.click()
+                return element.is_selected()==checked
+            wait.until(replace,message="Native checkbox did not retain requested state: "+label)
+
         def select_value(label, value):
             # Like fill(), change the DOM control through its native setter
             # and real React change handler. WebKit option-click selection can
@@ -276,6 +285,8 @@ def desktop_workflow(args, agent):
                     provider_server.provider=provider_name
                     provider_server.prefix="/platform" if provider_name=="gitlab" else ""
                     provider_server.repo_reads=0
+                    set_checkbox("Verify full Git ancestry",False)
+                    provider_server.allow_fetch=False
                     from selenium.webdriver.support.ui import Select
                     Select(driver.find_element(By.CSS_SELECTOR, 'select[aria-label="Destination provider"]')).select_by_value(provider_name)
                     box=driver.find_element(By.CSS_SELECTOR, 'input[aria-label="Self-hosted instance"]')
@@ -295,8 +306,7 @@ def desktop_workflow(args, agent):
                     wait.until(lambda d:d.find_elements(By.CSS_SELECTOR,'section[aria-label="Migration plan result"]'))
                     assert driver.find_element(By.CSS_SELECTOR,'input[aria-label="Destination access token"]').get_attribute("value")==""
                     assert "Write authorization unproven" in driver.find_element(By.TAG_NAME,"body").text
-                    graph_box=driver.find_element(By.CSS_SELECTOR,'input[aria-label="Verify full Git ancestry"]')
-                    if not graph_box.is_selected():graph_box.click()
+                    set_checkbox("Verify full Git ancestry",True)
                     provider_server.allow_fetch=True
                     fill("Destination access token",TOKEN);click("Prepare read-only plan");graph_result=completed()
                     assert graph_result['plan']['sourceVerification']=='verified_git_object_graph' and not graph_result['plan']['blockers'],graph_result['plan']
@@ -304,7 +314,7 @@ def desktop_workflow(args, agent):
                     assert TOKEN not in json.dumps(graph_result)
                     wait.until(lambda d:'verified git object graph' in d.find_element(By.CSS_SELECTOR,'section[aria-label="Migration plan result"]').text)
                     assert not list(work.glob('.rs-git-*'))
-                    driver.find_element(By.CSS_SELECTOR,'input[aria-label="Verify full Git ancestry"]').click()
+                    set_checkbox("Verify full Git ancestry",False)
                     provider_server.allow_fetch=False
 
                 for stall in ("slow-api", "slow-api-body"):
