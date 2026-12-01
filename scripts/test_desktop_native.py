@@ -79,6 +79,8 @@ def desktop_workflow(args, agent):
         # paths are text input, not files to upload to a remote test machine.
         driver = webdriver.Remote(command_executor="http://127.0.0.1:4444", options=options, file_detector=UselessFileDetector())
         driver.set_window_size(1360, 1040)
+        if os.environ.get("RS_EXPECT_UNIT_SCALE")=="1":
+            assert driver.execute_script("return window.devicePixelRatio")==1,"RPM virtual display must use 96 DPI for WebKit pointer coordinates"
         wait = WebDriverWait(driver, 120, ignored_exceptions=(StaleElementReferenceException, ElementClickInterceptedException, ElementNotInteractableException))
 
         def click(text):

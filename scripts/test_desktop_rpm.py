@@ -21,9 +21,9 @@ COPY tauri-driver /usr/local/bin/tauri-driver
 RUN chmod 755 /usr/local/bin/tauri-driver && python3 -m venv /opt/test-tools && /opt/test-tools/bin/pip install selenium==4.52.0 paramiko==5.0.0 && useradd --create-home --uid 1000 rscheck
 COPY task /task
 USER rscheck
-ENV PATH=/opt/test-tools/bin:/usr/local/bin:/usr/bin:/bin XDG_RUNTIME_DIR=/run/user/1000 GDK_BACKEND=x11
+ENV PATH=/opt/test-tools/bin:/usr/local/bin:/usr/bin:/bin XDG_RUNTIME_DIR=/run/user/1000 GDK_BACKEND=x11 RS_EXPECT_UNIT_SCALE=1
 WORKDIR /tmp
-CMD {json.dumps(["/bin/sh","-c",'export RS_WEBKIT_DRIVER=$(find /usr -type f -name WebKitWebDriver 2>/dev/null | head -1); test -n "$RS_WEBKIT_DRIVER" && xvfb-run -a dbus-run-session -- python /task/scripts/test_desktop_native.py /usr/bin/repo-stealer-desktop --smoke'])}
+CMD {json.dumps(["/bin/sh","-c",'export RS_WEBKIT_DRIVER=$(find /usr -type f -name WebKitWebDriver 2>/dev/null | head -1); test -n "$RS_WEBKIT_DRIVER" && xvfb-run -a -s "-screen 0 1600x1200x24 -dpi 96" dbus-run-session -- python /task/scripts/test_desktop_native.py /usr/bin/repo-stealer-desktop --smoke'])}
 ''')
     tag=f'repo-stealer-rpm-test:{args.distro}'
     # BuildKit can retain FROM in its own cache without a Docker image tag.
