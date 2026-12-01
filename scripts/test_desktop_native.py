@@ -155,6 +155,8 @@ def desktop_workflow(args, agent):
 
         wait.until(lambda _: driver.find_elements(By.CSS_SELECTOR, ".page-heading h1"))
         assert "Browser preview" not in driver.find_element(By.TAG_NAME, "body").text
+        text_width=driver.execute_script("const c=document.createElement('canvas').getContext('2d'); c.font=getComputedStyle(document.body).font; return c.measureText('Archive').width")
+        assert text_width>20,"No usable UI text font: install the desktop package's sans-serif font dependency"
         expected_version=json.loads((pathlib.Path(__file__).resolve().parents[1] / "apps/desktop/package.json").read_text())["version"]
         assert status()["version"]==expected_version, "Native/installed app version differs from the requested build"
         for label,theme in (("Light theme","light"),("Dark theme","dark"),("AMOLED theme","amoled")):

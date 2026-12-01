@@ -1,3 +1,7 @@
+## 2026-12-01 — openSUSE font dependency regression
+
+Run [46646012244](https://github.com/hrishi072/repo-stealer/actions/runs/46646012244) passed quality, both complete native CLI suites, Windows desktop/NSIS, Linux native desktop/DEB/AppImage, Fedora installed RPM and both reciprocal recovery jobs. The remaining openSUSE RPM smoke failed finding a clickable Backups tab. Local instrumented reproduction showed no installed fonts and zero-width text-only buttons; the earlier icons/IPC probe could not detect it. Product RPM now requires `(dejavu-sans-fonts or dejavu-fonts)`, resolved to the appropriate distro package; the native harness asserts real body text metrics before interaction. Existing OS desktops keep their font rendering. Current-build full acceptance must rerun before closing pipeline/platform tickets; alpha.9 remains held.
+
 ## 2026-12-01 — pipeline repair and delivery tracking
 
 User priority: repair CI, add pre-push test checks, create/manage a proper GitHub project, then continue readiness/platform work. Private [project #4](https://github.com/users/hrishi072/projects/4) is linked to the repository with a Delivery board, status/priority/area fields and the alpha.9 milestone. Acceptance-based tickets cover pipeline, hooks, readiness, storage, RPMs and release; future destination writes stay outside alpha.9.
