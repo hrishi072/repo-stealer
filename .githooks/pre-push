@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+repo_root=$(git rev-parse --show-toplevel)
+if command -v python3 >/dev/null 2>&1 && python3 -c 'import sys' >/dev/null 2>&1; then
+    exec python3 "$repo_root/scripts/pre_push.py" "$@"
+elif command -v python >/dev/null 2>&1; then
+    exec python "$repo_root/scripts/pre_push.py" "$@"
+else
+    echo 'Push blocked: install Python 3 to run repository checks.' >&2
+    exit 1
+fi

@@ -113,3 +113,5 @@ The [alpha.9 desktop redesign and refresh workflows](docs/UX-AND-REFRESH.md) add
 [Read-only provider discovery](docs/DISCOVERY.md) is implemented in development: reviewed profile-bound pages, safe clone URLs and selected rows into the durable capture draft. [Full Linux/Windows acceptance](https://github.com/hrishi072/repo-stealer/actions/runs/46488298667) passed on signed `d1ff005`; readiness/platform gates and the full-batch release hold remain open.
 
 [Readiness and platform hardening](docs/READINESS-AND-HARDENING.md) is in development, including explicit tool/storage diagnostics and installed Fedora/openSUSE RPM desktop gates. Native acceptance is pending; alpha.9 remains unreleased.
+
+Development work is tracked on the private [delivery board](https://github.com/users/hrishi072/projects/4). See [contributor setup and mandatory pre-push checks](docs/DEVELOPMENT.md).

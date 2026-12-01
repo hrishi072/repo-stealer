@@ -1,3 +1,11 @@
+## 2026-12-01 — pipeline repair and delivery tracking
+
+User priority: repair CI, add pre-push test checks, create/manage a proper GitHub project, then continue readiness/platform work. Private [project #4](https://github.com/users/hrishi072/projects/4) is linked to the repository with a Delivery board, status/priority/area fields and the alpha.9 milestone. Acceptance-based tickets cover pipeline, hooks, readiness, storage, RPMs and release; future destination writes stay outside alpha.9.
+
+Run 46497325110 exposed fixture failures: both native readiness restores used an outer workspace for a nested destination; the product correctly refused it. The fixture now explicitly tests that refusal and restores through an initialized direct-child workspace. Its real scenario planner has local POSIX/Windows path-contract regressions. Linux desktop failed inspecting a BuildKit-only base tag; explicitly pull before inspecting. Local openSUSE baseline additionally exposed separately packaged xvfb-run/dbus-1-daemon, now declared as test dependencies. Windows desktop and both native bounded-volume ENOSPC suites passed the first run. Full repaired acceptance remains pending.
+
+Tracked pre-push checks are installed locally, preserve signing identity and run against the exact clean pushed tree. They verify signatures, lint workflows, test fixture/hook failure guards, format/Clippy/release Rust and frontend build/browser suites. Pinned actionlint and fixture contracts also run in CI. See [development setup and platform limits](docs/DEVELOPMENT.md). No hook bypass or encryption bypass; no alpha.9 release yet.
+
 # Handover
 
 Sections are chronological milestone records, newest first; earlier pending statements describe their historical stage.
@@ -8,7 +16,7 @@ Sections are chronological milestone records, newest first; earlier pending stat
 
 **Implementation:** Shared Git/OpenSSH/agent/workspace/free-space diagnostics, CLI `readiness`, Settings panel and cancellable engine action. Sanitized bounded metadata probes reuse process-tree ownership; agent stdout is discarded and reports omit paths/fingerprints. No new dependencies/formats or service setup. New real limited-volume ENOSPC/permission/lock and Unicode Git fixtures; enhanced installed-package smoke; new Fedora 43/Leap 16 RPM container harness. Desktop packages declare Git minimum. See [behavior and pending gates](docs/READINESS-AND-HARDENING.md).
 
-**Validation:** All 57 local Rust tests (one privileged exclusion), 47 browser regressions, frontend compilation, Clippy, formatting and fixture syntax checks passed locally. Full checks and native/RPM acceptance remain pending. RPM test-package names/container setup are still being verified against official repositories; local optional-codec DNS and slow metadata fetches are not application test results. Local Docker is available; only task-owned test containers/images are touched. Continue until the real RPM launches and Linux/Windows acceptance pass, then audit the remaining full-batch release gates before any tag/publication.
+**Validation:** All 57 local Rust tests (one privileged exclusion), 47 browser regressions, frontend compilation, Clippy, formatting and fixture syntax checks passed locally. First native Linux run passed real ENOSPC/backup/permission recovery. Its Unicode fixture attempted a nested destination under an outer workspace, correctly refused by the direct-child guard. The fixture now verifies that refusal, selects a separately verified nested workspace, then restores its direct child. Full native/RPM acceptance remains pending. RPM test-package names/container setup are still being verified against official repositories; local optional-codec DNS and slow metadata fetches are not application test results. Local Docker is available; only task-owned test containers/images are touched. Continue until the real RPM launches and Linux/Windows acceptance pass, then audit the remaining full-batch release gates before any tag/publication.
 
 ## 2026-11-30 — bounded read-only discovery accepted
 

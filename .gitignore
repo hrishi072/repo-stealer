@@ -21,3 +21,5 @@ apps/desktop/*.tsbuildinfo
 apps/desktop/src-tauri/gen/
 
 /dist-desktop/
+
+/.dev-tools/
