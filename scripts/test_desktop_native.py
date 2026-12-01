@@ -157,7 +157,7 @@ def desktop_workflow(args, agent):
         assert status()["version"]==expected_version, "Native/installed app version differs from the requested build"
         for label,theme in (("Light theme","light"),("Dark theme","dark"),("AMOLED theme","amoled")):
             click(label)
-            assert driver.execute_script("return document.documentElement.dataset.theme")==theme
+            wait.until(lambda _: driver.execute_script("return document.documentElement.dataset.theme")==theme)
         assert driver.execute_script("return getComputedStyle(document.body).backgroundColor")=="rgb(0, 0, 0)"
         click("Dark theme")
         if args.smoke:

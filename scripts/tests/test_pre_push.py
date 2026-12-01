@@ -49,6 +49,12 @@ class PrePush(unittest.TestCase):
         with patch.object(pre_push,'output',side_effect=['','current','commit','abc','different']):
             with self.assertRaisesRegex(RuntimeError,'target tree'):pre_push.source_state('local abc remote def')
 
+    def test_source_changed_during_checks_cannot_write_receipt(self):
+        with patch('sys.stdin') as stream,patch.object(pre_push,'source_state',side_effect=['tree','changed']),patch.object(pre_push,'output',return_value='tool'),patch.object(pre_push,'validate'),patch.object(pathlib.Path,'read_text',side_effect=OSError),patch.object(pathlib.Path,'write_text') as write,patch.dict(os.environ,{},clear=True):
+            stream.read.return_value='local abc remote def'
+            with self.assertRaisesRegex(RuntimeError,'changed during validation'):pre_push.main()
+            write.assert_not_called()
+
     def test_failed_checks_cannot_write_success_receipt(self):
         with patch('sys.stdin') as stream,patch.object(pre_push,'source_state',return_value='tree'),patch.object(pre_push,'output',return_value='tool'),patch.object(pre_push,'validate',side_effect=RuntimeError('suite failed')),patch.object(pathlib.Path,'read_text',side_effect=OSError),patch.object(pathlib.Path,'write_text') as write:
             stream.read.return_value='local abc remote def'

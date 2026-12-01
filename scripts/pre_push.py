@@ -61,6 +61,7 @@ def main():
   binary=ROOT/'target/release'/('repo-stealer.exe' if os.name=='nt' else 'repo-stealer')
   run([sys.executable,'scripts/test_readiness.py',binary])
  else:print('Native encrypted-workspace/Windows/RPM gates remain required in CI; no local encryption bypass is used.')
+ if source_state(refs)!=tree:raise RuntimeError('Source tree changed during validation; rerun checks.')
  cache.write_text(json.dumps({'key':key,'passed':True}))
  print('Pre-push validation passed. Signed push may proceed.')
 if __name__=='__main__':
